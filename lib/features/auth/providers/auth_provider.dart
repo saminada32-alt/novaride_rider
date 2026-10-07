@@ -49,8 +49,27 @@ class AuthProvider extends ChangeNotifier {
   // their status from last time. If a cached answer exists, decide the
   // navigation immediately and verify with the server silently afterward;
   // only block on the network when there's truly nothing cached yet.
+  /// Secure storage's encrypted entry can become undecipherable (e.g. the
+  /// app was previously installed with a different signing key, or the
+  /// Android Keystore entry was invalidated by the OS) and throws a
+  /// PlatformException instead of returning null. Treat that exactly like
+  /// "no token" and wipe the now-unreadable entry so later reads of the
+  /// same key stop throwing too — this is what was crashing the app
+  /// instantly on launch instead of just routing to the welcome screen.
+  Future<String?> _readTokenSafely() async {
+    try {
+      return await _storage.read(key: 'passenger_token');
+    } catch (e) {
+      debugPrint('Secure storage read failed, clearing token: $e');
+      try {
+        await _storage.delete(key: 'passenger_token');
+      } catch (_) {}
+      return null;
+    }
+  }
+
   Future<RiderStatus> checkStatus() async {
-    final tok = await _storage.read(key: 'passenger_token');
+    final tok = await _readTokenSafely();
     if (tok == null) return RiderStatus.notLoggedIn;
     _token = tok;
 

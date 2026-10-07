@@ -60,9 +60,14 @@ class _SplashScreenState extends State<SplashScreen>
     } catch (e, st) {
       debugPrint('Splash check failed: $e\n$st');
       if (!mounted) return;
-      final tok =
-          context.read<AuthProvider>().token ??
-          await _storage.read(key: 'passenger_token');
+      String? storedTok;
+      try {
+        storedTok = await _storage.read(key: 'passenger_token');
+      } catch (_) {
+        storedTok = null;
+      }
+      if (!mounted) return;
+      final tok = context.read<AuthProvider>().token ?? storedTok;
       if (tok != null) {
         final completed = await SessionCache.loadRiderProfileCompleted();
         if (completed == true) {
