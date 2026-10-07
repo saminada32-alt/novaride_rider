@@ -33,6 +33,9 @@ Future<void> main() async {
     debugPrint('Firebase init failed: $e');
     await appController.loadLocale();
   }
+  // Must run before runApp() — otherwise a crash during the very first
+  // frame (splash screen, early widget init) goes unreported entirely.
+  await CrashReporting.init();
 
   final promoProvider = PromoProvider();
   final networkService = NetworkConnectivityService();

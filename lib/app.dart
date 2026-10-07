@@ -9,7 +9,6 @@ import 'core/services/app_controller.dart';
 import 'core/widgets/connectivity_overlay.dart';
 import 'core/services/notification_inbox_service.dart';
 import 'core/services/rider_fcm_service.dart';
-import 'core/services/crash_reporting.dart';
 import 'features/splash/splash_screen.dart';
 
 class MyApp extends StatefulWidget {
@@ -24,7 +23,6 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(CrashReporting.init());
       NotificationInboxService.instance.loadCache();
       Future.delayed(const Duration(seconds: 1), () {
         if (!mounted) return;
