@@ -757,5 +757,6 @@
     "rideCancelTitle": "Cancel ride?",
     "multiStopLabel": "Stop",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "rideAlreadyActive": "You already have an active ride. Finish or cancel it before requesting another."
 }

@@ -488,29 +488,35 @@ class RiderService {
 
   // ─── My Rides as Passenger ────────────────────────────────
   // يطابق: GET /rides/me/passenger
-  Future<List<RideModel>> getMyRides() async {
-    final tok = await _token();
-    if (tok == null) return [];
+  Future<List<RideModel>> getMyRides() async =>
+      (await getMyRidesOrNull()) ?? [];
 
-    final res = await http
-        .get(
-          Uri.parse('${Api.base}${Api.myPassengerRides}'),
-          headers: _auth(tok),
-        )
-        .timeout(const Duration(seconds: 15));
+  /// Same as [getMyRides] but returns null when the request failed (offline,
+  /// timeout, server error). An empty list means the passenger truly has no
+  /// rides — callers that act on "ride disappeared" must not confuse the two.
+  /// [limit] bounds the response for frequent polling.
+  Future<List<RideModel>?> getMyRidesOrNull({int? limit}) async {
+    try {
+      final tok = await _token();
+      if (tok == null) return null;
 
-    if (res.statusCode == 200) {
-      try {
-        final data = jsonDecode(utf8.decode(res.bodyBytes));
-        final list = data is List ? data : (data['data'] ?? []);
-        return (list as List)
-            .map((r) => RideModel.fromJson(Map<String, dynamic>.from(r)))
-            .toList();
-      } catch (_) {
-        return [];
-      }
+      final query = limit != null ? '?limit=$limit' : '';
+      final res = await http
+          .get(
+            Uri.parse('${Api.base}${Api.myPassengerRides}$query'),
+            headers: _auth(tok),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final list = data is List ? data : (data['data'] ?? []);
+      return (list as List)
+          .map((r) => RideModel.fromJson(Map<String, dynamic>.from(r)))
+          .toList();
+    } catch (_) {
+      return null;
     }
-    return [];
   }
 
   Future<List<RideModel>> getScheduledRides() async {

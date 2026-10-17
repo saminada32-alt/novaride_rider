@@ -2152,4 +2152,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get no => 'لا';
+
+  @override
+  String get rideAlreadyActive => 'عندك رحلة نشطة حالياً. أنهِها أو ألغِها قبل طلب رحلة جديدة';
 }

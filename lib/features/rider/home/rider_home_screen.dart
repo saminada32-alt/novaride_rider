@@ -748,20 +748,22 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
   }
 
   Future<void> _refreshActiveRide() async {
-    final rides = await RiderService.instance.getMyRides();
-    if (!mounted) return;
+    final rides = await RiderService.instance.getMyRidesOrNull(limit: 50);
+    // A failed request says nothing about the ride — keep what is on screen.
+    if (!mounted || rides == null) return;
     _applyRidesFromServer(rides);
   }
 
   Future<void> _checkActiveRide() async {
     try {
       final results = await Future.wait([
-        RiderService.instance.getMyRides(),
+        RiderService.instance.getMyRidesOrNull(limit: 50),
         RiderService.instance.getScheduledRides(),
       ]);
       if (!mounted) return;
-      final rides = results[0];
-      final scheduled = results[1];
+      final rides = results[0] as List<RideModel>?;
+      if (rides == null) return;
+      final scheduled = results[1] as List<RideModel>;
       _applyRidesFromServer(rides, refitOnNewLive: true);
       if (_activeRide == null) {
         setState(() => _scheduledRide = scheduled.isNotEmpty ? scheduled.first : null);
@@ -815,8 +817,9 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         _pollTimer?.cancel();
         return;
       }
-      final rides = await RiderService.instance.getMyRides();
-      if (!mounted) return;
+      final rides = await RiderService.instance.getMyRidesOrNull(limit: 50);
+      // Offline / timeout / 5xx: skip this tick instead of ending the ride.
+      if (!mounted || rides == null) return;
       final rideId = _activeRide!.id;
       final updated = rides.where((r) => r.id == rideId).toList();
 

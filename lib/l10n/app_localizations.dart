@@ -4276,6 +4276,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No'**
   String get no;
+
+  /// No description provided for @rideAlreadyActive.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have an active ride. Finish or cancel it before requesting another.'**
+  String get rideAlreadyActive;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

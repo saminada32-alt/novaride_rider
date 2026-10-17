@@ -2152,4 +2152,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get no => 'No';
+
+  @override
+  String get rideAlreadyActive => 'You already have an active ride. Finish or cancel it before requesting another.';
 }
