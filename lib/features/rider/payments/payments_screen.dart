@@ -17,7 +17,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _loading = true;
   List<Map<String, dynamic>> _methods = [];
   String? _shamPhone;
-  String? _shamAccount;
 
   @override
   void initState() {
@@ -35,7 +34,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
         _methods = methods.map((e) => Map<String, dynamic>.from(e as Map)).toList();
       }
       _shamPhone = cfg['shamCashPhone'] as String?;
-      _shamAccount = cfg['shamCashAccountName'] as String?;
     } catch (_) {
       // Wallet/config may fail offline — show balance fallback only.
     }
@@ -154,7 +152,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             title,
                             subtitle: desc,
                             trailingDetail: id == 'sham_cash' && _shamPhone != null
-                                ? '$_shamPhone${_shamAccount != null ? ' · $_shamAccount' : ''}'
+                                ? _shamPhone
                                 : null,
                           ),
                           const SizedBox(height: 4),

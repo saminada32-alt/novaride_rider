@@ -114,7 +114,6 @@ class _ShamCashSheetState extends State<_ShamCashSheet> {
     final accountId = inst?['accountId']?.toString().trim() ?? '';
     // The account address when the server has one, else the legacy phone number.
     final phone = accountId.isNotEmpty ? accountId : (inst?['phone']?.toString() ?? '');
-    final account = inst?['accountName']?.toString() ?? '';
     final reference = inst?['reference']?.toString() ?? 'RIDE-${widget.rideId}';
 
     return Container(
@@ -185,7 +184,6 @@ class _ShamCashSheetState extends State<_ShamCashSheet> {
                   phone,
                   copy: phone,
                 ),
-                _infoRow(local.shamCashAccountLabel, account),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
