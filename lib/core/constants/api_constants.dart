@@ -34,7 +34,6 @@ class Api {
   static const String retryableRides = '/rides/me/retryable';
   static const String syncOfflineRides = '/rides/sync-offline';
   static String rideLive(int id) => '/rides/$id/live';
-  static String ridePool(int id) => '/rides/$id/pool';
   static String rideRetrySearch(int id) => '/rides/$id/retry-search';
   static String rideReport(int id) => '/rides/$id/report';
   static String rideReschedule(int id) => '/rides/$id/reschedule';

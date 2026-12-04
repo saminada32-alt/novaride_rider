@@ -1,14 +1,12 @@
 // lib/features/rider/rides/schedule_ride_screen.dart
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import '../../../core/constants/default_location.dart';
 import '../../../core/utils/currency_utils.dart';
@@ -20,9 +18,10 @@ import '../models/ride_model.dart';
 import '../widgets/surge_badge.dart';
 import '../widgets/ride_booking_options.dart';
 import '../../../core/services/ride_booking_offline.dart';
+import '../../../core/services/places_api_service.dart';
+import '../../../core/services/reverse_geocoder_service.dart';
 import '../../../core/widgets/a11y.dart';
 import 'my_scheduled_rides_screen.dart';
-import '../../../core/constants/maps_constants.dart';
 
 class ScheduleRideScreen extends StatefulWidget {
   const ScheduleRideScreen({super.key});
@@ -189,27 +188,17 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
 
   // ─── Reverse Geocode ──────────────────────────────────────────
   Future<void> _reverseGeocode(LatLng pos, {required bool isPickup}) async {
-    try {
-      final lang = Localizations.localeOf(context).languageCode;
-      final url = Uri.parse(
-        'https://maps.googleapis.com/maps/api/geocode/json'
-        '?latlng=${pos.latitude},${pos.longitude}'
-        '&language=$lang&key=${GoogleMapsConfig.apiKey}',
-      );
-      final res = await http.get(url).timeout(const Duration(seconds: 8));
-      final data = jsonDecode(res.body);
-      if (data['status'] == 'OK') {
-        final addr = data['results'][0]['formatted_address'] as String;
-        if (!mounted) return;
-        setState(() {
-          if (isPickup) {
-            _pickupAddress = addr;
-          } else {
-            _dropoffAddress = addr;
-          }
-        });
+    final lang = Localizations.localeOf(context).languageCode;
+    final addr = await ReverseGeocoderService.instance
+        .addressFor(pos.latitude, pos.longitude, lang: lang == 'en' ? 'en' : 'ar');
+    if (addr == null || !mounted) return;
+    setState(() {
+      if (isPickup) {
+        _pickupAddress = addr;
+      } else {
+        _dropoffAddress = addr;
       }
-    } catch (_) {}
+    });
   }
 
   // ─── Saved address (Home/Work) pickup shortcut ────────────────
@@ -236,14 +225,24 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
 
     final local = AppLocalizations.of(context)!;
     try {
-      final results = await locationFromAddress(address);
+      // Our server first (warm connection, cached); the phone's own geocoder as a fallback.
+      final lang = Localizations.localeOf(context).languageCode;
+      LatLng? found;
+      final place = await PlacesApiService.instance.geocode(address, lang: lang);
+      if (place != null) {
+        found = LatLng(place.lat, place.lng);
+      } else {
+        final results = await locationFromAddress(address);
+        if (results.isNotEmpty) found = LatLng(results.first.latitude, results.first.longitude);
+      }
       if (!mounted) return;
-      if (results.isEmpty) {
+      if (found == null) {
         _snack(local.locationPickFor(label), Colors.red);
         return;
       }
+      final pickup = found;
       setState(() {
-        _pickupLatLng = LatLng(results.first.latitude, results.first.longitude);
+        _pickupLatLng = pickup;
         _pickupAddress = address;
       });
       _fetchEstimate();
@@ -267,43 +266,30 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
     }
     setState(() => _searching = true);
 
-    try {
-      final loc = _currentLatLng;
-      final locBias = loc != null
-          ? '&location=${loc.latitude},${loc.longitude}&radius=50000'
-          : '';
-
-      final lang = Localizations.localeOf(context).languageCode;
-      final url = Uri.parse(
-        'https://maps.googleapis.com/maps/api/place/autocomplete/json'
-        '?input=${Uri.encodeComponent(q)}'
-        '&language=$lang'
-        '$locBias'
-        '&key=${GoogleMapsConfig.apiKey}',
-      );
-
-      final res = await http.get(url).timeout(const Duration(seconds: 8));
-      final data = jsonDecode(res.body);
-
-      if (!mounted) return;
-      if (data['status'] == 'OK') {
-        setState(() {
-          _predictions = (data['predictions'] as List)
-              .map(
-                (p) => _PlacePrediction(
-                  placeId: p['place_id'],
-                  description: p['description'],
-                  mainText: p['structured_formatting']['main_text'],
-                  secondaryText:
-                      p['structured_formatting']['secondary_text'] ?? '',
-                ),
-              )
-              .toList();
-        });
+    final loc = _currentLatLng;
+    final lang = Localizations.localeOf(context).languageCode;
+    final preds = await PlacesApiService.instance.autocomplete(
+      q,
+      lat: loc?.latitude,
+      lng: loc?.longitude,
+      lang: lang,
+    );
+    if (!mounted) return;
+    // Ignore an old answer that arrives after a newer keystroke (slow networks).
+    if (_searchCtrl.text.trim() != q.trim()) return;
+    setState(() {
+      if (preds != null) {
+        _predictions = preds
+            .map((p) => _PlacePrediction(
+                  placeId: p.placeId,
+                  description: p.description,
+                  mainText: p.main,
+                  secondaryText: p.secondary,
+                ))
+            .toList();
       }
-    } catch (_) {}
-
-    if (mounted) setState(() => _searching = false);
+      _searching = false;
+    });
   }
 
   // ─── Get Place Details ────────────────────────────────────────
@@ -314,38 +300,20 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
       _searchCtrl.text = p.mainText;
     });
 
-    try {
-      final url = Uri.parse(
-        'https://maps.googleapis.com/maps/api/place/details/json'
-        '?place_id=${p.placeId}'
-        '&fields=geometry,formatted_address'
-        '&key=${GoogleMapsConfig.apiKey}',
-      );
+    final lang = Localizations.localeOf(context).languageCode;
+    final place = await PlacesApiService.instance.details(p.placeId, lang: lang);
+    if (place == null || !mounted) return;
+    final latLng = LatLng(place.lat, place.lng);
+    setState(() {
+      _dropoffLatLng = latLng;
+      _dropoffAddress = place.address;
+      _searchCtrl.text = p.mainText;
+    });
+    _fetchEstimate();
 
-      final res = await http.get(url).timeout(const Duration(seconds: 8));
-      final data = jsonDecode(res.body);
+    _mapCtrl?.animateCamera(CameraUpdate.newLatLngZoom(latLng, 15));
 
-      if (data['status'] == 'OK') {
-        final loc = data['result']['geometry']['location'];
-        final addr = data['result']['formatted_address'] as String;
-        final latLng = LatLng(
-          (loc['lat'] as num).toDouble(),
-          (loc['lng'] as num).toDouble(),
-        );
-
-        if (!mounted) return;
-        setState(() {
-          _dropoffLatLng = latLng;
-          _dropoffAddress = addr;
-          _searchCtrl.text = p.mainText;
-        });
-        _fetchEstimate();
-
-        _mapCtrl?.animateCamera(CameraUpdate.newLatLngZoom(latLng, 15));
-
-        HapticFeedback.selectionClick();
-      }
-    } catch (_) {}
+    HapticFeedback.selectionClick();
   }
 
   // ─── Map Tap (اختيار من الخريطة) ─────────────────────────────

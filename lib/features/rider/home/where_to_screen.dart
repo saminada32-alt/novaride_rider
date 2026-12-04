@@ -1,14 +1,12 @@
+import '../../../core/services/places_api_service.dart';
 import '../../../core/services/reverse_geocoder_service.dart';
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/default_location.dart';
-import '../../../core/constants/maps_constants.dart';
 import '../../../core/widgets/a11y.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -19,15 +17,6 @@ class PlaceResult {
   final double lat;
   final double lng;
   PlaceResult({required this.address, required this.lat, required this.lng});
-}
-
-class _Prediction {
-  final String placeId, main, secondary;
-  _Prediction({
-    required this.placeId,
-    required this.main,
-    required this.secondary,
-  });
 }
 
 class WhereToScreen extends StatefulWidget {
@@ -47,7 +36,7 @@ class WhereToScreen extends StatefulWidget {
 class _WhereToScreenState extends State<WhereToScreen> {
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
-  List<_Prediction> _preds = [];
+  List<PlacePrediction> _preds = [];
   List<SavedPlace> _savedPlaces = [];
   bool _busy = false;
   Timer? _timer;
@@ -116,81 +105,37 @@ class _WhereToScreenState extends State<WhereToScreen> {
 
   Future<void> _search(String q) async {
     setState(() => _busy = true);
-    try {
-      final anchor = widget.pickupLocation ?? AppDefaultLocation.damascus;
-      final lang = Localizations.localeOf(context).languageCode;
-      final res = await http
-          .get(
-            Uri.parse(
-              'https://maps.googleapis.com/maps/api/place/autocomplete/json'
-              '?input=${Uri.encodeComponent(q)}'
-              '&language=$lang&location=${anchor.latitude},${anchor.longitude}'
-              '&radius=100000'
-              '&key=${GoogleMapsConfig.apiKey}',
-            ),
-          )
-          .timeout(const Duration(seconds: 8));
-
-      final data = jsonDecode(res.body);
-
-      if (!mounted) return;
-      if (data['status'] == 'OK') {
-        setState(() {
-          _preds = (data['predictions'] as List)
-              .map(
-                (p) => _Prediction(
-                  placeId: p['place_id'],
-                  main: p['structured_formatting']['main_text'],
-                  secondary: p['structured_formatting']['secondary_text'] ?? '',
-                ),
-              )
-              .toList();
-        });
-      }
-    } catch (e) {
-      debugPrint('Search error: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final anchor = widget.pickupLocation ?? AppDefaultLocation.damascus;
+    final lang = Localizations.localeOf(context).languageCode;
+    final preds = await PlacesApiService.instance.autocomplete(
+      q,
+      lat: anchor.latitude,
+      lng: anchor.longitude,
+      radiusMeters: 100000,
+      lang: lang,
+    );
+    if (!mounted) return;
+    // On a slow network an old answer can arrive after a newer keystroke.
+    final stale = _ctrl.text.trim() != q.trim();
+    setState(() {
+      if (!stale && preds != null) _preds = preds;
+      if (!stale) _busy = false;
+    });
   }
 
-  Future<void> _selectPrediction(_Prediction p) async {
+  Future<void> _selectPrediction(PlacePrediction p) async {
     FocusScope.of(context).unfocus();
     setState(() {
       _preds = [];
       _busy = true;
     });
 
-    try {
-      final res = await http
-          .get(
-            Uri.parse(
-              'https://maps.googleapis.com/maps/api/place/details/json'
-              '?place_id=${p.placeId}'
-              '&fields=geometry,formatted_address'
-              '&key=${GoogleMapsConfig.apiKey}',
-            ),
-          )
-          .timeout(const Duration(seconds: 8));
-
-      final data = jsonDecode(res.body);
-      if (!mounted) return;
-
-      if (data['status'] == 'OK') {
-        final loc = data['result']['geometry']['location'];
-        final addr = data['result']['formatted_address'] as String;
-        _popResult(
-          PlaceResult(
-            address: addr,
-            lat: (loc['lat'] as num).toDouble(),
-            lng: (loc['lng'] as num).toDouble(),
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('Details error: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final lang = Localizations.localeOf(context).languageCode;
+    final place = await PlacesApiService.instance.details(p.placeId, lang: lang);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (place != null) {
+      _popResult(PlaceResult(address: place.address, lat: place.lat, lng: place.lng));
     }
   }
 
@@ -205,33 +150,12 @@ class _WhereToScreenState extends State<WhereToScreen> {
     }
 
     setState(() => _busy = true);
-    try {
-      final lang = Localizations.localeOf(context).languageCode;
-      final res = await http
-          .get(
-            Uri.parse(
-              'https://maps.googleapis.com/maps/api/geocode/json'
-              '?address=${Uri.encodeComponent(address)}'
-              '&language=$lang&key=${GoogleMapsConfig.apiKey}',
-            ),
-          )
-          .timeout(const Duration(seconds: 8));
-      final data = jsonDecode(res.body);
-      if (!mounted) return;
-      if (data['status'] == 'OK' && (data['results'] as List).isNotEmpty) {
-        final loc = data['results'][0]['geometry']['location'];
-        _popResult(
-          PlaceResult(
-            address: data['results'][0]['formatted_address'] ?? address,
-            lat: (loc['lat'] as num).toDouble(),
-            lng: (loc['lng'] as num).toDouble(),
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('Geocode error: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final lang = Localizations.localeOf(context).languageCode;
+    final place = await PlacesApiService.instance.geocode(address, lang: lang);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (place != null) {
+      _popResult(PlaceResult(address: place.address.isNotEmpty ? place.address : address, lat: place.lat, lng: place.lng));
     }
   }
 

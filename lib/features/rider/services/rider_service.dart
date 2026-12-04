@@ -169,20 +169,6 @@ class RiderService {
     return _parse(res);
   }
 
-  Future<Map<String, dynamic>> getPoolInfo(int rideId) async {
-    final tok = await _token();
-    if (tok == null) throw Exception('Not authenticated');
-
-    final res = await http
-        .get(
-          Uri.parse('${Api.base}${Api.ridePool(rideId)}'),
-          headers: _auth(tok),
-        )
-        .timeout(const Duration(seconds: 10));
-
-    return _parse(res);
-  }
-
   Future<void> reportRide(
     int rideId, {
     required String type,
