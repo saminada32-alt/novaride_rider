@@ -42,7 +42,7 @@ class ChatService {
     final res = await http.get(
       Uri.parse('${Api.base}/rides/$rideId/messages'),
       headers: _auth(tok),
-    );
+    ).timeout(const Duration(seconds: 20));
     return _parseList(res)
         .map((e) => ChatMessage.fromJson(Map<String, dynamic>.from(e)))
         .toList();
@@ -56,7 +56,7 @@ class ChatService {
       Uri.parse('${Api.base}/rides/$rideId/messages'),
       headers: _auth(tok),
       body: jsonEncode({'body': body.trim()}),
-    );
+    ).timeout(const Duration(seconds: 20));
     return ChatMessage.fromJson(_parseObj(res));
   }
 
@@ -67,7 +67,7 @@ class ChatService {
     final res = await http.get(
       Uri.parse('${Api.base}/support/chat/messages'),
       headers: _auth(tok),
-    );
+    ).timeout(const Duration(seconds: 20));
     return _parseList(res)
         .map((e) => ChatMessage.fromJson(Map<String, dynamic>.from(e)))
         .toList();
@@ -81,7 +81,7 @@ class ChatService {
       Uri.parse('${Api.base}/support/chat/messages'),
       headers: _auth(tok),
       body: jsonEncode({'body': body.trim()}),
-    );
+    ).timeout(const Duration(seconds: 20));
     return ChatMessage.fromJson(_parseObj(res));
   }
 }

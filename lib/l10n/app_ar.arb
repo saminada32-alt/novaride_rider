@@ -91,6 +91,8 @@
     "wallet": "المحفظة الإلكترونية",
     "shamCash": "شام كاش",
     "shamCashAccountLabel": "الحساب",
+  "shamCashScanQr": "امسح الرمز من تطبيق شام كاش",
+  "shamCashAccountCode": "حساب شام كاش",
     "shamCashReferenceLabel": "الملاحظة",
     "shamCashReferenceFieldLabel": "رقم مرجع التحويل",
     "shamCashReferenceHint": "أدخل رقم العملية من شام كاش",

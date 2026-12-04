@@ -519,6 +519,32 @@ class RiderService {
     }
   }
 
+  /// One ride by id (about 1 KB; the whole history is hundreds of KB).
+  /// [ride] is null when it couldn't be fetched; [gone] is true only when the
+  /// server says this ride isn't the caller's any more (not found / forbidden),
+  /// never for a network problem.
+  Future<({RideModel? ride, bool gone})> fetchRide(int id) async {
+    try {
+      final tok = await _token();
+      if (tok == null) return (ride: null, gone: false);
+
+      final res = await http
+          .get(Uri.parse('${Api.base}/rides/$id'), headers: _auth(tok))
+          .timeout(const Duration(seconds: 10));
+
+      if (res.statusCode == 200) {
+        final json = jsonDecode(utf8.decode(res.bodyBytes));
+        return (
+          ride: RideModel.fromJson(Map<String, dynamic>.from(json as Map)),
+          gone: false,
+        );
+      }
+      return (ride: null, gone: res.statusCode == 404 || res.statusCode == 403);
+    } catch (_) {
+      return (ride: null, gone: false);
+    }
+  }
+
   Future<List<RideModel>> getScheduledRides() async {
     final tok = await _token();
     if (tok == null) return [];

@@ -1,3 +1,5 @@
+import '../../../core/services/reverse_geocoder_service.dart';
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -48,6 +50,35 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
     super.initState();
     _pickupLatLng = widget.currentLocation ??
         (AppDefaultLocation.pinToDamascus ? AppDefaultLocation.damascus : null);
+  }
+
+  Future<String?>? _pickupLookup;
+  bool _pickupLookupStarted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Needs the app's language (not the phone's), which is only readable here.
+    if (!_pickupLookupStarted) {
+      _pickupLookupStarted = true;
+      _lookupPickupAddress();
+    }
+  }
+
+  /// Name the pickup point (street/neighbourhood) in the background. The sheet
+  /// is usable straight away; on a slow network the name just appears later.
+  void _lookupPickupAddress() {
+    final p = _pickupLatLng;
+    if (p == null || _pickupAddress?.trim().isNotEmpty == true) return;
+    final lang = Localizations.localeOf(context).languageCode;
+    final lookup = ReverseGeocoderService.instance
+        .addressFor(p.latitude, p.longitude, lang: lang == 'en' ? 'en' : 'ar');
+    _pickupLookup = lookup;
+    lookup.then((address) {
+      if (!mounted || address == null || _pickupLatLng != p) return;
+      if (_pickupAddress?.trim().isNotEmpty == true) return; // rider chose one meanwhile
+      setState(() => _pickupAddress = address);
+    });
   }
 
   LatLng? get _pickup => _pickupLatLng;
@@ -318,6 +349,13 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         pickup.latitude,
         pickup.longitude,
       );
+      // Give a name lookup that is almost done a moment to finish, so the driver
+      // gets a street, not "current location" — but never hold the request up.
+      if (_pickupAddress?.trim().isNotEmpty != true && _pickupLookup != null) {
+        await _pickupLookup!
+            .timeout(const Duration(milliseconds: 1500), onTimeout: () => null)
+            .catchError((_) => null);
+      }
       final paymentMethod = _splitFareEnabled ? 'sham_cash' : _paymentMethod;
       final payload = RiderService.instance.buildRidePayload(
         pickupLat: pickup.latitude,
@@ -361,7 +399,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceAll('Exception: ', '')),
+          content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
         ),

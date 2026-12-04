@@ -1,3 +1,4 @@
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -94,7 +95,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+        SnackBar(content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!))),
       );
     } finally {
       if (mounted) setState(() => _submittingDsr = false);
@@ -136,7 +137,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+        SnackBar(content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!))),
       );
     } finally {
       if (mounted) setState(() => _accepting = false);
@@ -158,7 +159,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+        SnackBar(content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!))),
       );
     } finally {
       if (mounted) setState(() => _exporting = false);

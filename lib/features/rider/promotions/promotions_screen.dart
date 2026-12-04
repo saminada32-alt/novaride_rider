@@ -1,3 +1,4 @@
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -97,7 +98,7 @@ class _PromotionsScreenState extends State<PromotionsScreen> {
       if (mounted) {
         HapticFeedback.heavyImpact();
         setState(() {
-          _applyError = e.toString().replaceAll('Exception: ', '');
+          _applyError = localizeApiError(e.toString(), AppLocalizations.of(context)!);
         });
       }
     } finally {

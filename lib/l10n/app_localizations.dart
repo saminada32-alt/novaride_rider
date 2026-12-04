@@ -641,6 +641,18 @@ abstract class AppLocalizations {
   /// **'Account'**
   String get shamCashAccountLabel;
 
+  /// No description provided for @shamCashScanQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with the Sham Cash app'**
+  String get shamCashScanQr;
+
+  /// No description provided for @shamCashAccountCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Sham Cash account'**
+  String get shamCashAccountCode;
+
   /// No description provided for @shamCashReferenceLabel.
   ///
   /// In en, this message translates to:

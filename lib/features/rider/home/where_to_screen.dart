@@ -1,3 +1,4 @@
+import '../../../core/services/reverse_geocoder_service.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -234,17 +235,23 @@ class _WhereToScreenState extends State<WhereToScreen> {
     }
   }
 
-  void _useCurrentLocation(AppLocalizations l) {
+  Future<void> _useCurrentLocation(AppLocalizations l) async {
     final pos = widget.pickupLocation ?? AppDefaultLocation.damascus;
     final code = Localizations.localeOf(context).languageCode;
+    final placeholder = AppDefaultLocation.pinToDamascus
+        ? AppDefaultLocation.pickupLabel(code)
+        : l.currentLocation;
+
+    // Name the spot if that takes a moment; otherwise go on with the
+    // placeholder rather than making the rider wait on a slow network.
+    final name = await ReverseGeocoderService.instance
+        .addressFor(pos.latitude, pos.longitude, lang: code == 'en' ? 'en' : 'ar')
+        .timeout(const Duration(milliseconds: 2500), onTimeout: () => null)
+        .catchError((_) => null);
+    if (!mounted) return;
+
     _popResult(
-      PlaceResult(
-        address: AppDefaultLocation.pinToDamascus
-            ? AppDefaultLocation.pickupLabel(code)
-            : l.currentLocation,
-        lat: pos.latitude,
-        lng: pos.longitude,
-      ),
+      PlaceResult(address: name ?? placeholder, lat: pos.latitude, lng: pos.longitude),
     );
   }
 

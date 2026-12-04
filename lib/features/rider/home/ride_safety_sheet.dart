@@ -1,3 +1,4 @@
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -161,7 +162,7 @@ class _RideSafetySheetState extends State<_RideSafetySheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceAll('Exception: ', '')),
+          content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
           backgroundColor: Colors.red,
         ),
       );

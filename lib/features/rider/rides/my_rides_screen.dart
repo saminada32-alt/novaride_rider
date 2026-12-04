@@ -1,3 +1,4 @@
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utils/currency_utils.dart';
 import '../../../core/utils/ride_trip_status.dart';
@@ -141,7 +142,7 @@ class _MyRidesScreenState extends State<MyRidesScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceAll('Exception: ', '')),
+          content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
           backgroundColor: Colors.red,
         ),
       );

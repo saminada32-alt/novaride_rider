@@ -1,3 +1,4 @@
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/currency_utils.dart';
@@ -40,7 +41,7 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString().replaceAll('Exception: ', '');
+        _error = localizeApiError(e.toString(), AppLocalizations.of(context)!);
         _loading = false;
       });
     }

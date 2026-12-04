@@ -35,7 +35,7 @@ class FamilyApiService {
     final res = await http.get(
       Uri.parse('${Api.base}${Api.familyMembers}'),
       headers: _auth(tok),
-    );
+    ).timeout(const Duration(seconds: 20));
     final data = _decode(res);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return FamilyHub.fromJson(Map<String, dynamic>.from(data as Map));
@@ -52,7 +52,7 @@ class FamilyApiService {
       Uri.parse('${Api.base}${Api.familyMembers}/invite'),
       headers: _auth(tok),
       body: jsonEncode(member.toInviteJson()),
-    );
+    ).timeout(const Duration(seconds: 20));
     final data = _decode(res);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return FamilyMember.fromJson(Map<String, dynamic>.from(data as Map));
@@ -68,7 +68,7 @@ class FamilyApiService {
     final res = await http.post(
       Uri.parse('${Api.base}${Api.familyMembers}/invites/$memberId/accept'),
       headers: _auth(tok),
-    );
+    ).timeout(const Duration(seconds: 20));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       _throw(_decode(res), res.statusCode);
     }
@@ -81,7 +81,7 @@ class FamilyApiService {
     final res = await http.post(
       Uri.parse('${Api.base}${Api.familyMembers}/invites/$memberId/decline'),
       headers: _auth(tok),
-    );
+    ).timeout(const Duration(seconds: 20));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       _throw(_decode(res), res.statusCode);
     }
@@ -94,7 +94,7 @@ class FamilyApiService {
     final res = await http.delete(
       Uri.parse('${Api.base}${Api.familyMembers}/members/$memberId'),
       headers: _auth(tok),
-    );
+    ).timeout(const Duration(seconds: 20));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       _throw(_decode(res), res.statusCode);
     }
@@ -108,7 +108,7 @@ class FamilyApiService {
       Uri.parse('${Api.base}${Api.familyMembers}'),
       headers: _auth(tok),
       body: jsonEncode({'members': members}),
-    );
+    ).timeout(const Duration(seconds: 20));
     final data = _decode(res);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return FamilyHub.fromJson(Map<String, dynamic>.from(data as Map));

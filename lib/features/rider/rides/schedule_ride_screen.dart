@@ -1,4 +1,5 @@
 // lib/features/rider/rides/schedule_ride_screen.dart
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -472,7 +473,7 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
       _showSuccess(result.ride!);
     } catch (e) {
       if (mounted) {
-        _snack(e.toString().replaceAll('Exception: ', ''), Colors.red);
+        _snack(localizeApiError(e.toString(), AppLocalizations.of(context)!), Colors.red);
       }
     } finally {
       if (mounted) setState(() => _loading = false);

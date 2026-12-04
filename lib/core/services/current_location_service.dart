@@ -1,3 +1,4 @@
+import 'reverse_geocoder_service.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -35,6 +36,14 @@ Future<ResolvedLocation?> resolveCurrentLocation() async {
     ).timeout(const Duration(seconds: 10));
 
     String address = '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
+    // Our server names the spot (street/neighbourhood, never a Plus Code); the
+    // device's own geocoder is only the fallback.
+    final named = await ReverseGeocoderService.instance
+        .addressFor(pos.latitude, pos.longitude, timeout: const Duration(seconds: 4));
+    if (named != null) {
+      return ResolvedLocation(lat: pos.latitude, lng: pos.longitude, address: named);
+    }
+
     try {
       final placemarks = await placemarkFromCoordinates(
         pos.latitude,

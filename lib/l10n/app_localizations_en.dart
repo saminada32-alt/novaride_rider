@@ -284,6 +284,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shamCashAccountLabel => 'Account';
 
   @override
+  String get shamCashScanQr => 'Scan with the Sham Cash app';
+
+  @override
+  String get shamCashAccountCode => 'Sham Cash account';
+
+  @override
   String get shamCashReferenceLabel => 'Reference note';
 
   @override

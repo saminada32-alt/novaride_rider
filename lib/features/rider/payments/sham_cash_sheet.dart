@@ -1,3 +1,5 @@
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
+import '../../../core/widgets/sham_cash_qr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/utils/currency_utils.dart';
@@ -95,7 +97,7 @@ class _ShamCashSheetState extends State<_ShamCashSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
+            content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
             backgroundColor: Colors.red,
           ),
         );
@@ -109,7 +111,9 @@ class _ShamCashSheetState extends State<_ShamCashSheet> {
     final local = AppLocalizations.of(context)!;
     final inst = _instructions;
     final amount = (inst?['amount'] as num?)?.toDouble() ?? widget.estimatedFare;
-    final phone = inst?['phone']?.toString() ?? '';
+    final accountId = inst?['accountId']?.toString().trim() ?? '';
+    // The account address when the server has one, else the legacy phone number.
+    final phone = accountId.isNotEmpty ? accountId : (inst?['phone']?.toString() ?? '');
     final account = inst?['accountName']?.toString() ?? '';
     final reference = inst?['reference']?.toString() ?? 'RIDE-${widget.rideId}';
 
@@ -176,8 +180,23 @@ class _ShamCashSheetState extends State<_ShamCashSheet> {
                     ),
                   ),
                 const SizedBox(height: 12),
-                _infoRow(local.phone, phone, copy: phone),
+                _infoRow(
+                  accountId.isNotEmpty ? local.shamCashAccountCode : local.phone,
+                  phone,
+                  copy: phone,
+                ),
                 _infoRow(local.shamCashAccountLabel, account),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => showShamCashQrDialog(
+                      context,
+                      title: local.shamCashScanQr,
+                    ),
+                    icon: const Icon(Icons.qr_code_2_rounded),
+                    label: Text(local.shamCashScanQr),
+                  ),
+                ),
                 _infoRow(local.shamCashReferenceLabel, reference, copy: reference),
                 const SizedBox(height: 16),
                 TextField(

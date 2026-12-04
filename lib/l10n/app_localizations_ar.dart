@@ -284,6 +284,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shamCashAccountLabel => 'الحساب';
 
   @override
+  String get shamCashScanQr => 'امسح الرمز من تطبيق شام كاش';
+
+  @override
+  String get shamCashAccountCode => 'حساب شام كاش';
+
+  @override
   String get shamCashReferenceLabel => 'الملاحظة';
 
   @override

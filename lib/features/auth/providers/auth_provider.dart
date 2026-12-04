@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -9,14 +8,138 @@ import '../models/passenger_model.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/rider_fcm_service.dart';
 import '../../../core/utils/auth_error_messages.dart';
+import '../../../core/utils/jwt_utils.dart';
 import '../../../core/utils/resilient_http.dart';
 import '../../../core/utils/session_cache.dart';
 import '../../rider/account/my_account_all/service/account_service.dart';
 
 enum RiderStatus { notLoggedIn, newUser, returning }
 
-class AuthProvider extends ChangeNotifier {
+/// What happened when the app tried to renew its session.
+enum RefreshOutcome { refreshed, transientFailure, sessionInvalid, noSession }
+
+class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
+  AuthProvider() {
+    WidgetsBinding.instance.addObserver(this);
+    // Backstop for long foreground sessions; resume and startup cover the rest.
+    _renewTimer = Timer.periodic(
+      const Duration(minutes: 30),
+      (_) => unawaited(ensureFreshToken()),
+    );
+  }
+
+  Timer? _renewTimer;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _token != null) {
+      unawaited(ensureFreshToken());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _renewTimer?.cancel();
+    super.dispose();
+  }
+
   static const _storage = FlutterSecureStorage();
+  static const _refreshKey = 'passenger_refresh_token';
+  Future<RefreshOutcome>? _refreshing;
+
+  Future<String?> _readRefreshToken() async {
+    try {
+      return await _storage.read(key: _refreshKey);
+    } catch (_) {
+      try {
+        await _storage.delete(key: _refreshKey);
+      } catch (_) {}
+      return null;
+    }
+  }
+
+  /// Trades the stored refresh token for a new access token (and the next
+  /// refresh token — each one works once). Calls made while one is already
+  /// running share its result, so a resume and a timer can't use the same
+  /// token twice.
+  Future<RefreshOutcome> _refreshSession() {
+    return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+  }
+
+  Future<RefreshOutcome> _doRefresh() async {
+    final refresh = await _readRefreshToken();
+    if (refresh == null) return RefreshOutcome.noSession;
+
+    try {
+      final res = await http
+          .post(
+            Uri.parse('${Api.base}/auth/refresh'),
+            headers: _h,
+            body: jsonEncode({'refresh_token': refresh}),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final data = ResilientHttp.decodeJson(res);
+        final access = data['access_token']?.toString();
+        final next = data['refresh_token']?.toString();
+        if (access == null || next == null)
+          return RefreshOutcome.transientFailure;
+        await _storage.write(key: 'passenger_token', value: access);
+        await _storage.write(key: _refreshKey, value: next);
+        return RefreshOutcome.refreshed;
+      }
+
+      if (res.statusCode == 401) {
+        final data = ResilientHttp.decodeJson(res);
+        final msg = data['message'];
+        final code = data['code'] ?? (msg is Map ? msg['code'] : null);
+        if (code == 'REFRESH_RACE') {
+          // Another call rotated it a moment ago; its result is already stored.
+          final now = await _readRefreshToken();
+          return now != null && now != refresh
+              ? RefreshOutcome.refreshed
+              : RefreshOutcome.transientFailure;
+        }
+        return RefreshOutcome.sessionInvalid;
+      }
+      return RefreshOutcome.transientFailure;
+    } catch (e) {
+      debugPrint('Session refresh failed: $e');
+      return RefreshOutcome.transientFailure;
+    }
+  }
+
+  /// Renew the session while the access token still has a comfortable margin,
+  /// so requests never go out with an expired one. Returns whether the app
+  /// still has a usable session afterwards. A failed attempt (no network)
+  /// keeps the user signed in; only a refused refresh token signs them out.
+  Future<bool> ensureFreshToken({bool force = false}) async {
+    final current = _token ?? await _readTokenSafely();
+    if (current == null) return false;
+
+    final expiry = JwtUtils.expiry(current);
+    final remaining = expiry?.difference(DateTime.now());
+    final stillValid = remaining != null && remaining > Duration.zero;
+    if (!force && remaining != null && remaining > const Duration(hours: 12)) {
+      return true;
+    }
+
+    switch (await _refreshSession()) {
+      case RefreshOutcome.refreshed:
+        _token = await _readTokenSafely();
+        notifyListeners();
+        return true;
+      case RefreshOutcome.sessionInvalid:
+        await logout();
+        return false;
+      case RefreshOutcome.noSession:
+      case RefreshOutcome.transientFailure:
+        return stillValid;
+    }
+  }
+
   static const _h = {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
@@ -68,10 +191,23 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<RiderStatus> checkStatus() async {
-    final tok = await _readTokenSafely();
+  Future<RiderStatus> checkStatus({bool retried = false}) async {
+    var tok = await _readTokenSafely();
     if (tok == null) return RiderStatus.notLoggedIn;
     _token = tok;
+
+    // An already-expired token can't be used for anything, so renew it before
+    // going on; one that merely needs renewing is renewed in the background
+    // so the splash screen never waits on a slow network for it.
+    final expiry = JwtUtils.expiry(tok);
+    if (expiry != null && expiry.isBefore(DateTime.now())) {
+      await ensureFreshToken(force: true);
+      tok = await _readTokenSafely();
+      if (tok == null) return RiderStatus.notLoggedIn;
+      _token = tok;
+    } else {
+      unawaited(ensureFreshToken());
+    }
 
     final cachedCompleted = await SessionCache.loadRiderProfileCompleted();
     if (cachedCompleted != null) {
@@ -86,8 +222,19 @@ class AuthProvider extends ChangeNotifier {
       );
 
       if (res.statusCode == 401) {
-        await logout();
-        return RiderStatus.notLoggedIn;
+        // Refused: renew once and ask again before giving up on the session.
+        if (!retried && await ensureFreshToken(force: true) && _token != null) {
+          return checkStatus(retried: true);
+        }
+        if (_token == null)
+          return RiderStatus.notLoggedIn; // revoked → already signed out
+        if (retried) {
+          await logout(); // still refused with a fresh token: the account is gone
+          return RiderStatus.notLoggedIn;
+        }
+        return await _statusFromCache(
+          fallback: RiderStatus.returning,
+        ); // couldn't reach the server
       }
 
       if (res.statusCode == 200) {
@@ -114,17 +261,26 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _refreshRiderInBackground(String tok) async {
+  Future<void> _refreshRiderInBackground(
+    String tok, {
+    bool retried = false,
+  }) async {
     try {
       final res = await ResilientHttp.get(
         Uri.parse('${Api.base}${Api.passengerMe}'),
         headers: {..._h, 'Authorization': 'Bearer $tok'},
       );
       if (res.statusCode == 401) {
-        // Token was revoked/expired server-side — don't leave the app
-        // silently "logged in" off a stale cache until the user notices.
-        await logout();
-        return;
+        // The access token was refused. Renew it and ask again;
+        // ensureFreshToken signs the user out itself if the session was
+        // revoked, and leaves the cached state alone when it just couldn't
+        // reach the server. Refused even with a fresh token → the account is gone.
+        if (!await ensureFreshToken(force: true) || _token == null) return;
+        if (retried) {
+          await logout();
+          return;
+        }
+        return _refreshRiderInBackground(_token!, retried: true);
       }
       if (res.statusCode != 200) return;
       _passenger = PassengerModel.fromJson(
@@ -137,9 +293,7 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<RiderStatus> _statusFromCache({
-    required RiderStatus fallback,
-  }) async {
+  Future<RiderStatus> _statusFromCache({required RiderStatus fallback}) async {
     final completed = await SessionCache.loadRiderProfileCompleted();
     if (completed == true) return RiderStatus.returning;
     if (completed == false) return RiderStatus.newUser;
@@ -155,10 +309,7 @@ class AuthProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final body = <String, dynamic>{
-        'phone': phone,
-        'role': 'PASSENGER',
-      };
+      final body = <String, dynamic>{'phone': phone, 'role': 'PASSENGER'};
       if (forLogin) body['intent'] = 'login';
 
       final res = await ResilientHttp.authSendPost(
@@ -244,6 +395,9 @@ class AuthProvider extends ChangeNotifier {
         _token = tok;
         _isNew = data['isNew'] ?? false;
         await _storage.write(key: 'passenger_token', value: tok);
+        final refresh = data['refresh_token']?.toString();
+        if (refresh != null)
+          await _storage.write(key: _refreshKey, value: refresh);
 
         if (data['user'] != null) {
           _passenger = PassengerModel.fromJson(data['user']);
@@ -362,7 +516,21 @@ class AuthProvider extends ChangeNotifier {
 
   // ─── Logout ───────────────────────────────────────────────
   Future<void> logout() async {
+    final refresh = await _readRefreshToken();
+    if (refresh != null) {
+      // Best effort: ending the session server-side must never block signing out.
+      try {
+        await http
+            .post(
+              Uri.parse('${Api.base}/auth/logout'),
+              headers: _h,
+              body: jsonEncode({'refresh_token': refresh}),
+            )
+            .timeout(const Duration(seconds: 6));
+      } catch (_) {}
+    }
     await _storage.delete(key: 'passenger_token');
+    await _storage.delete(key: _refreshKey);
     await SessionCache.clearRider();
     _passenger = null;
     _token = null;

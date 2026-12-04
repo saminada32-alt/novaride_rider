@@ -22,7 +22,7 @@ class SplitFareService {
     final res = await http.get(
       Uri.parse('${Api.base}${Api.splitFareInvitesMe}'),
       headers: await _headers(),
-    );
+    ).timeout(const Duration(seconds: 20));
     if (res.statusCode >= 400) throw Exception(res.body);
     final data = jsonDecode(res.body);
     if (data is List) {
@@ -35,7 +35,7 @@ class SplitFareService {
     final res = await http.post(
       Uri.parse('${Api.base}${Api.splitFareAccept(token)}'),
       headers: await _headers(),
-    );
+    ).timeout(const Duration(seconds: 20));
     if (res.statusCode >= 400) throw Exception(res.body);
     return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
   }
@@ -44,7 +44,7 @@ class SplitFareService {
     final res = await http.post(
       Uri.parse('${Api.base}${Api.splitFareDecline(token)}'),
       headers: await _headers(),
-    );
+    ).timeout(const Duration(seconds: 20));
     if (res.statusCode >= 400) throw Exception(res.body);
     return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
   }
@@ -54,7 +54,7 @@ class SplitFareService {
       Uri.parse('${Api.base}${Api.splitFarePay(rideId)}'),
       headers: await _headers(),
       body: jsonEncode({'paymentReference': reference}),
-    );
+    ).timeout(const Duration(seconds: 20));
     if (res.statusCode >= 400) throw Exception(res.body);
     return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
   }

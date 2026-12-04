@@ -1,3 +1,4 @@
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -50,7 +51,7 @@ class _LegalConsentDialogState extends State<_LegalConsentDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+        SnackBar(content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!))),
       );
     } finally {
       if (mounted) setState(() => _accepting = false);

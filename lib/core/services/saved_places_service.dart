@@ -90,7 +90,7 @@ class SavedPlacesService {
     final res = await http.delete(
       Uri.parse('${Api.base}${Api.passengerPlace(id)}'),
       headers: {'Authorization': 'Bearer $tok'},
-    );
+    ).timeout(const Duration(seconds: 20));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception('Failed to delete place');
     }

@@ -1,3 +1,4 @@
+import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../l10n/app_localizations.dart';
@@ -81,7 +82,7 @@ class _RideRatingSheetState extends State<_RideRatingSheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceAll('Exception: ', '')),
+          content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
           backgroundColor: Colors.red,
         ),
       );

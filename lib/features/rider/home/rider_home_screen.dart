@@ -136,6 +136,8 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
             return;
           }
           if (!ride.isLiveTrip) return;
+          // A "no driver found" notice from an earlier search must not outlive a new ride.
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
           _joinedTripId = ride.id;
           RiderSocketService.instance.joinTrip(ride.id);
           setState(() => _activeRide = ride);
@@ -154,8 +156,11 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         final rideId = (data['id'] ?? data['rideId']) as int?;
 
         if (status == 'COMPLETED' && rideId != null) {
+          // Keep what we knew about the ride: resetting clears _activeRide,
+          // and the payment prompt depends on how this ride is paid.
+          final finished = _activeRide;
           _resetAfterRide(rideId: rideId);
-          _onRideCompleted(rideId);
+          _onRideCompleted(rideId, ride: finished);
           _checkActiveRide();
         } else if (status == 'CANCELLED') {
           _resetAfterRide(rideId: rideId);
@@ -254,6 +259,9 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     _safetyTicks = 0;
     _safetyTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
       if (!mounted || _activeRide == null) return;
+      // Safety logging is best effort: a network or GPS failure must never
+      // surface as an unhandled error from a background timer.
+      try {
       final rideId = _activeRide!.id;
       final pos = await RideSafetyService.instance.currentPosition();
       if (pos == null) return;
@@ -271,6 +279,9 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
           lat: pos.latitude,
           lng: pos.longitude,
         );
+      }
+      } catch (e) {
+        debugPrint('Safety tracking tick failed: $e');
       }
     });
   }
@@ -354,6 +365,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     if (live.isNotEmpty) {
       final ride = live.first;
       final changed = _activeRide?.id != ride.id;
+      if (changed) ScaffoldMessenger.of(context).hideCurrentSnackBar();
       _syncDriverPositionFromRide(ride);
       _joinActiveTrip(ride.id);
       setState(() {
@@ -800,7 +812,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceAll('Exception: ', '')),
+          content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
           backgroundColor: Colors.red,
         ),
       );
@@ -817,11 +829,13 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         _pollTimer?.cancel();
         return;
       }
-      final rides = await RiderService.instance.getMyRidesOrNull(limit: 50);
-      // Offline / timeout / 5xx: skip this tick instead of ending the ride.
-      if (!mounted || rides == null) return;
       final rideId = _activeRide!.id;
-      final updated = rides.where((r) => r.id == rideId).toList();
+      // One small request for this ride (not the whole history every 3 s).
+      final fetched = await RiderService.instance.fetchRide(rideId);
+      if (!mounted) return;
+      // Offline / timeout / 5xx: skip this tick instead of ending the ride.
+      if (fetched.ride == null && !fetched.gone) return;
+      final updated = fetched.ride == null ? <RideModel>[] : [fetched.ride!];
 
       if (updated.isEmpty) {
         _pollTimer?.cancel();
@@ -840,7 +854,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         _pollTimer?.cancel();
         _resetAfterRide(rideId: ride.id);
         if (ride.status == RideStatus.completed) {
-          _onRideCompleted(ride.id);
+          _onRideCompleted(ride.id, ride: ride);
         } else if (ride.status == RideStatus.no_driver_found &&
             ride.canRetrySearch) {
           setState(() => _retryableRide = ride);
@@ -990,35 +1004,47 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     }
   }
 
-  void _onRideCompleted(int rideId) {
+  /// [ride] is the ride as it was when it finished — never read _activeRide
+  /// here: callers clear it first, which used to make a Sham Cash ride look
+  /// like it needed no payment, so the rider was never shown how to pay.
+  Future<void> _onRideCompleted(int rideId, {RideModel? ride}) async {
     if (_ratingShownFor.contains(rideId)) return;
     _ratingShownFor.add(rideId);
 
-    final ride = _activeRide;
-    if (ride?.paymentMethod == 'sham_cash' && ride?.paymentReference == null) {
-      final primaryShare = ride?.splitFareAccepted == true
-          ? (ride!.splitFare!['primaryShare'] as num?)?.toDouble()
+    var current = ride;
+    // A socket event carries the ride as it was mid-trip; the settled fare and
+    // payment state are only on the server.
+    if (current == null || current.finalFare == null) {
+      final fetched = await RiderService.instance.fetchRide(rideId);
+      current = fetched.ride ?? current;
+    }
+    if (!mounted) return;
+
+    if (current?.paymentMethod == 'sham_cash' &&
+        current?.paymentReference == null &&
+        current?.paymentConfirmedAt == null) {
+      final primaryShare = current?.splitFareAccepted == true
+          ? (current!.splitFare!['primaryShare'] as num?)?.toDouble()
           : null;
-      showShamCashPaymentSheet(
+      await showShamCashPaymentSheet(
         context,
         rideId: rideId,
-        estimatedFare: primaryShare ?? ride?.estimatedFare,
-      ).then((_) {
-        if (mounted && ride?.passengerRating == null) {
-          _showRatingDialog(rideId);
-        }
-      });
+        estimatedFare: primaryShare ?? current?.displayFare,
+      );
+      if (mounted && current?.passengerRating == null) {
+        _showRatingDialog(rideId, fare: current?.displayFare);
+      }
       return;
     }
-    if (ride?.passengerRating != null) return;
-    _showRatingDialog(rideId);
+    if (current?.passengerRating != null) return;
+    _showRatingDialog(rideId, fare: current?.displayFare);
   }
 
-  void _showRatingDialog(int rideId) {
+  void _showRatingDialog(int rideId, {double? fare}) {
     showRideRatingSheet(
       context,
       rideId: rideId,
-      suggestedFare: _activeRide?.estimatedFare,
+      suggestedFare: fare,
     );
   }
 

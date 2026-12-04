@@ -92,6 +92,8 @@
     "wallet": "Digital Wallet",
     "shamCash": "Sham Cash",
     "shamCashAccountLabel": "Account",
+  "shamCashScanQr": "Scan with the Sham Cash app",
+  "shamCashAccountCode": "Sham Cash account",
     "shamCashReferenceLabel": "Reference note",
     "shamCashReferenceFieldLabel": "Transfer reference number",
     "shamCashReferenceHint": "Enter the transaction number from Sham Cash",

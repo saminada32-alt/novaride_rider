@@ -160,7 +160,7 @@ class RiderFcmService {
           'Authorization': 'Bearer $passTok',
         },
         body: jsonEncode({'fcmToken': token}),
-      );
+      ).timeout(const Duration(seconds: 20));
     } catch (e) {
       debugPrint('FCM token upload failed: $e');
     }
