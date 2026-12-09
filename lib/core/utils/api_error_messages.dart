@@ -3,6 +3,9 @@ import '../../l10n/app_localizations.dart';
 /// Server messages shown to Arabic users in plain Arabic. Matched by "contains",
 /// first hit wins, so more specific phrases come first.
 const _arabicMessages = <String, String>{
+  'Outstanding balance must be settled': 'عليك رصيد مستحق من رسوم إلغاء سابقة. سدّده ثم اطلب رحلتك.',
+  'The price changed': 'تغيّر السعر. راجع الأجرة الجديدة ثم أكّد الطلب.',
+  'Outside the service area': 'هذه الوجهة خارج منطقة الخدمة. اختر وجهة داخل سوريا.',
   'Account suspended': 'حسابك موقوف. تواصل مع الدعم.',
   'Access denied': 'ليس لديك صلاحية لهذا الإجراء',
   'Missing permission': 'ليس لديك صلاحية لهذا الإجراء',

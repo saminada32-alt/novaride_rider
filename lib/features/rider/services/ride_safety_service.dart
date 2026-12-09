@@ -23,7 +23,7 @@ class RideSafetyService {
           perm == LocationPermission.deniedForever) {
         return null;
       }
-      return Geolocator.getCurrentPosition(
+      return await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 8),
@@ -35,24 +35,29 @@ class RideSafetyService {
   }
 
   Future<bool> triggerSos(int rideId, {double? lat, double? lng}) async {
-    final tok = await _token();
-    if (tok == null) return false;
+    // Never throws: the caller must always be able to tell the user it failed.
+    try {
+      final tok = await _token();
+      if (tok == null) return false;
 
-    final res = await http
-        .post(
-          Uri.parse('${Api.base}/rides/$rideId/sos'),
-          headers: {
-            'Authorization': 'Bearer $tok',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'lat': ?lat,
-            'lng': ?lng,
-          }),
-        )
-        .timeout(const Duration(seconds: 15));
+      final res = await http
+          .post(
+            Uri.parse('${Api.base}/rides/$rideId/sos'),
+            headers: {
+              'Authorization': 'Bearer $tok',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'lat': ?lat,
+              'lng': ?lng,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
 
-    return res.statusCode >= 200 && res.statusCode < 300;
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> appendTrail(

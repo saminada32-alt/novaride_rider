@@ -475,6 +475,7 @@
     "notificationsEmpty": "No notifications",
     "markAllRead": "Mark all read",
     "sosButton": "Emergency SOS",
+    "sosFailed": "Could not send the emergency alert. Call emergency services directly.",
     "sosActivated": "Emergency alert sent",
     "safetyDuringRide": "Safety during ride",
     "callEmergencyServices": "Call emergency (112)",
@@ -676,6 +677,9 @@
     "tripStatusCancelled": "Cancelled",
     "tripStatusNoDriver": "No driver",
     "availableBalance": "Available balance",
+    "outstandingBalance": "You owe a balance from a past cancellation fee",
+    "walletTxRidePayment": "Ride payment",
+    "walletTxCancellationFee": "Cancellation fee",
     "cardPayment": "Card",
     "noDriverFoundRetry": "No driver found — you can retry search",
     "failedToLoad": "Failed to load",
@@ -760,5 +764,13 @@
     "multiStopLabel": "Stop",
     "yes": "Yes",
     "no": "No",
-    "rideAlreadyActive": "You already have an active ride. Finish or cancel it before requesting another."
+    "rideAlreadyActive": "You already have an active ride. Finish or cancel it before requesting another.",
+    "amountToPay": "Amount to pay",
+    "finalPrice": "Final fare",
+    "includesPreviousDebt": "Includes a previous debt of {amount}",
+    "@includesPreviousDebt": {"placeholders": {"amount": {"type": "String"}}},
+    "includesDebtOnTop": "A previous debt of {amount} was paid with it",
+    "@includesDebtOnTop": {"placeholders": {"amount": {"type": "String"}}},
+    "debtAddedToFareNote": "{amount} from an unpaid cancellation fee will be added to this ride's fare.",
+    "@debtAddedToFareNote": {"placeholders":{"amount":{"type":"String"}}}
 }

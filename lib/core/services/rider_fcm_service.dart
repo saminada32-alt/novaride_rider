@@ -117,13 +117,14 @@ class RiderFcmService {
       return;
     }
 
-    if (type == 'SPLIT_FARE_INVITE'
-        || type == 'SPLIT_FARE_PAY'
-        || type == 'SPLIT_FARE_ACCEPTED'
-        || type == 'SPLIT_FARE_DECLINED'
-        || type == 'SPLIT_FARE_PAID') {
+    // Only the invited friend has something to do on the invites screen.
+    // ACCEPTED/DECLINED/PAID go to the inviter, whose list there is empty,
+    // so they must not yank them away from the active ride.
+    if (type == 'SPLIT_FARE_INVITE' || type == 'SPLIT_FARE_PAY') {
       _openSplitFareInvites();
-      if (rideId != null) onRideUpdate?.call('refresh', rideId);
+    }
+    if (type != null && type.startsWith('SPLIT_FARE_') && rideId != null) {
+      onRideUpdate?.call('refresh', rideId);
     }
   }
 

@@ -64,7 +64,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Colors.green.shade600, Colors.green.shade800],
+                        colors: _balance < 0
+                            ? [Colors.red.shade600, Colors.red.shade800]
+                            : [Colors.green.shade600, Colors.green.shade800],
                       ),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
@@ -93,8 +95,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          local.availableBalance,
-                          style: TextStyle(color: Colors.white60, fontSize: 12),
+                          _balance < 0
+                              ? local.outstandingBalance
+                              : local.availableBalance,
+                          style: TextStyle(
+                            // Low-alpha white is unreadable on the red (debt) card.
+                            color: _balance < 0 ? Colors.white : Colors.white60,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),

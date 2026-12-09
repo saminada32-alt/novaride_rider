@@ -87,6 +87,7 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
   @override
   void initState() {
     super.initState();
+    _loadDebt();
     _animCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -371,6 +372,17 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
     _fetchEstimate();
   }
 
+  double _debt = 0;
+
+  Future<void> _loadDebt() async {
+    try {
+      final balance = await RiderService.instance.getWalletBalance();
+      if (mounted && balance < 0) setState(() => _debt = -balance);
+    } catch (_) {
+      // Informational only; the server adds the debt either way.
+    }
+  }
+
   // ─── Fare estimate ────────────────────────────────────────────
   Future<void> _fetchEstimate() async {
     if (_pickupLatLng == null || _dropoffLatLng == null || _scheduledAt == null) {
@@ -415,7 +427,10 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
     final local = AppLocalizations.of(context)!;
     try {
       final promoCode = context.read<PromoProvider>().code;
+      final selected = _estimate?['selected'] as Map<String, dynamic>?;
       final payload = RiderService.instance.buildRidePayload(
+        quotedFare: ((selected?['originalFare'] ?? selected?['fare']) as num?)
+            ?.toDouble(),
         pickupLat: _pickupLatLng?.latitude ?? 0,
         pickupLng: _pickupLatLng?.longitude ?? 0,
         dropoffLat: _dropoffLatLng!.latitude,
@@ -442,6 +457,8 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
     } catch (e) {
       if (mounted) {
         _snack(localizeApiError(e.toString(), AppLocalizations.of(context)!), Colors.red);
+        // Show the new fare so the rider confirms what they will actually pay.
+        if (e.toString().contains('The price changed')) await _fetchEstimate();
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -1225,6 +1242,11 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_debt > 0)
+          Text(
+            local.debtAddedToFareNote(CurrencyUtils.formatSyp(_debt)),
+            style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+          ),
         Row(
           children: [
             const Icon(Icons.payments_rounded, color: Colors.white70, size: 18),
@@ -1376,7 +1398,7 @@ class _DateTimeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    hasValue ? fmt! : 'Select date & time',
+                    hasValue ? fmt! : AppLocalizations.of(context)!.selectDateTime,
                     style: TextStyle(
                       fontWeight: hasValue
                           ? FontWeight.bold
@@ -1447,7 +1469,7 @@ class _PickupCard extends StatelessWidget {
           _Option(
             icon: Icons.my_location_rounded,
             iconColor: Colors.green,
-            title: 'Current Location',
+            title: AppLocalizations.of(context)!.currentLocation,
             subtitle: currentAddress ?? 'Detecting...',
             selected: selected == 'Current Location',
             onTap: onCurrentLocation,
@@ -1596,7 +1618,7 @@ class _SearchBox extends StatelessWidget {
       focusNode: focusNode,
       onChanged: onChanged,
       decoration: InputDecoration(
-        hintText: 'Search destination...',
+        hintText: AppLocalizations.of(context)!.searchDestinationforscudule,
         hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
         prefixIcon: searching
             ? const Padding(

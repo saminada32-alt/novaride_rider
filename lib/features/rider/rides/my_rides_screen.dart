@@ -443,8 +443,8 @@ class _MyRidesScreenState extends State<MyRidesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          ride.estimatedFare != null
-                              ? CurrencyUtils.formatSyp(ride.estimatedFare)
+                          ride.displayFare != null
+                              ? CurrencyUtils.formatSyp(ride.displayFare)
                               : '—',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
@@ -634,14 +634,15 @@ class _RideDetailsSheet extends StatelessWidget {
                 ],
               ),
             ],
-            if (ride.estimatedFare != null) ...[
+            if (ride.displayFare != null) ...[
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Text(l.estimatedPrice, style: TextStyle(color: Colors.grey[600], fontSize: 13)),
+                  Text(ride.finalFare != null ? l.finalPrice : l.estimatedPrice,
+                      style: TextStyle(color: Colors.grey[600], fontSize: 13)),
                   const Spacer(),
                   Text(
-                    CurrencyUtils.formatSyp(ride.estimatedFare),
+                    CurrencyUtils.formatSyp(ride.displayFare),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 18,
@@ -650,6 +651,11 @@ class _RideDetailsSheet extends StatelessWidget {
                   ),
                 ],
               ),
+              if (ride.debtCollected > 0)
+                Text(
+                  l.includesDebtOnTop(CurrencyUtils.formatSyp(ride.debtCollected)),
+                  style: TextStyle(color: Colors.orange.shade900, fontSize: 12),
+                ),
             ],
             if (canReschedule || canCancel) ...[
               const SizedBox(height: 24),

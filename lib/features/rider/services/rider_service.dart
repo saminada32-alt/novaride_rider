@@ -43,8 +43,7 @@ class RiderService {
     String? splitFarePhone,
     int? splitFarePercent,
     String? marketCode,
-    bool isPool = false,
-    int? poolMaxSeats,
+    double? quotedFare,
   }) {
     return {
       'pickupLat': pickupLat,
@@ -64,8 +63,7 @@ class RiderService {
         'splitFarePhone': splitFarePhone,
       'splitFarePercent': ?splitFarePercent,
       if (marketCode != null && marketCode.isNotEmpty) 'marketCode': marketCode,
-      if (isPool) 'isPool': true,
-      if (isPool && poolMaxSeats != null) 'poolMaxSeats': poolMaxSeats,
+      if (quotedFare != null && quotedFare > 0) 'quotedFare': quotedFare,
     };
   }
 
@@ -98,8 +96,6 @@ class RiderService {
     List<Map<String, dynamic>>? stops,
     String? splitFarePhone,
     int? splitFarePercent,
-    bool isPool = false,
-    int? poolMaxSeats,
   }) async {
     return createRideFromPayload(
       buildRidePayload(
@@ -117,8 +113,6 @@ class RiderService {
         stops: stops,
         splitFarePhone: splitFarePhone,
         splitFarePercent: splitFarePercent,
-        isPool: isPool,
-        poolMaxSeats: poolMaxSeats,
       ),
     );
   }
@@ -278,67 +272,8 @@ class RiderService {
     final tok = await _token();
     if (tok == null) throw Exception('Not authenticated');
 
-    if (stops != null && stops.isNotEmpty) {
-      final points = [
-        {'lat': pickupLat, 'lng': pickupLng},
-        ...stops,
-        {'lat': dropoffLat, 'lng': dropoffLng},
-      ];
-      double totalFare = 0;
-      double totalKm = 0;
-      int totalEta = 0;
-      Map<String, dynamic>? last;
-      for (var i = 0; i < points.length - 1; i++) {
-        final seg = await _estimateSegment(
-          tok,
-          pickupLat: (points[i]['lat'] as num).toDouble(),
-          pickupLng: (points[i]['lng'] as num).toDouble(),
-          dropoffLat: (points[i + 1]['lat'] as num).toDouble(),
-          dropoffLng: (points[i + 1]['lng'] as num).toDouble(),
-          vehicleType: vehicleType,
-          scheduledAt: scheduledAt,
-          promoCode: i == points.length - 2 ? promoCode : null,
-        );
-        last = seg;
-        final selected = seg['selected'] as Map<String, dynamic>? ?? {};
-        totalFare += (selected['fare'] as num?)?.toDouble() ?? 0;
-        totalKm += (seg['distanceKm'] as num?)?.toDouble() ?? 0;
-        totalEta += (seg['etaMinutes'] as num?)?.toInt() ?? 0;
-      }
-      return {
-        ...?last,
-        'distanceKm': totalKm,
-        'etaMinutes': totalEta,
-        'selected': {
-          ...(last?['selected'] as Map<String, dynamic>? ?? {}),
-          'fare': totalFare,
-        },
-        'multiStop': true,
-      };
-    }
-
-    return _estimateSegment(
-      tok,
-      pickupLat: pickupLat,
-      pickupLng: pickupLng,
-      dropoffLat: dropoffLat,
-      dropoffLng: dropoffLng,
-      vehicleType: vehicleType,
-      scheduledAt: scheduledAt,
-      promoCode: promoCode,
-    );
-  }
-
-  Future<Map<String, dynamic>> _estimateSegment(
-    String tok, {
-    required double pickupLat,
-    required double pickupLng,
-    required double dropoffLat,
-    required double dropoffLng,
-    String? vehicleType,
-    DateTime? scheduledAt,
-    String? promoCode,
-  }) async {
+    // One request for the whole route: the server charges the base and minimum
+    // fare once plus a stop fee. Adding up separate legs showed another price.
     final params = {
       'pickupLat': pickupLat.toString(),
       'pickupLng': pickupLng.toString(),
@@ -348,6 +283,10 @@ class RiderService {
       if (scheduledAt != null)
         'scheduledAt': scheduledAt.toUtc().toIso8601String(),
       if (promoCode != null && promoCode.isNotEmpty) 'promoCode': promoCode,
+      if (stops != null && stops.isNotEmpty)
+        'stops': jsonEncode([
+          for (final s in stops) {'lat': s['lat'], 'lng': s['lng']},
+        ]),
     };
     final uri = Uri.parse(
       '${Api.base}${Api.pricingEstimate}',

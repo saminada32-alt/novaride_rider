@@ -1313,7 +1313,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get your_driver_is_on_the_way => '.سائقك في الطريق.';
 
   @override
-  String get cancel_ride => 'إلغاء الرحلـة ?';
+  String get cancel_ride => 'إلغاء الرحلة؟';
 
   @override
   String get cancel_ride_confirm => 'هل أنت متأكد من إلغاء هذه الرحلة؟';
@@ -1431,6 +1431,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sosButton => 'طوارئ SOS';
+
+  @override
+  String get sosFailed => 'تعذّر إرسال تنبيه الطوارئ. اتصل بالطوارئ مباشرة.';
 
   @override
   String get sosActivated => 'تم إرسال تنبيه الطوارئ';
@@ -1930,6 +1933,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get availableBalance => 'الرصيد المتاح';
 
   @override
+  String get outstandingBalance => 'عليك رصيد مستحق من رسوم إلغاء سابقة';
+
+  @override
+  String get walletTxRidePayment => 'دفع رحلة';
+
+  @override
+  String get walletTxCancellationFee => 'رسم إلغاء';
+
+  @override
   String get cardPayment => 'بطاقة';
 
   @override
@@ -2105,7 +2117,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get rideTripDetails => 'تفاصيل المشوار';
 
   @override
-  String get rideTripDetailsHint => 'التقِ بالشريك السائق في موقع الالتقاء';
+  String get rideTripDetailsHint => 'التقِ بالسائق في موقع الالتقاء';
 
   @override
   String get safetyRecordAudio => 'سجّل الصوت لمزيد من السلامة';
@@ -2120,16 +2132,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sendMessage => 'إرسال رسالة';
 
   @override
-  String get activeRideMeetDriver => 'التقِ بالشريك السائق في موقع الالتقاء';
+  String get activeRideMeetDriver => 'التقِ بالسائق في موقع الالتقاء';
 
   @override
   String activeRideMeetDriverEta(int minutes) {
-    return 'الالتقاء بالشريك السائق خلال $minutes من الدقائق';
+    return 'السائق يصلك خلال $minutes د';
   }
 
   @override
   String activeRideArriveDropoffEta(int minutes) {
-    return 'الوصول للوجهة خلال $minutes من الدقائق';
+    return 'الوصول للوجهة خلال $minutes د';
   }
 
   @override
@@ -2161,4 +2173,25 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get rideAlreadyActive => 'عندك رحلة نشطة حالياً. أنهِها أو ألغِها قبل طلب رحلة جديدة';
+
+  @override
+  String get amountToPay => 'المبلغ المطلوب';
+
+  @override
+  String get finalPrice => 'الأجرة النهائية';
+
+  @override
+  String includesPreviousDebt(String amount) {
+    return 'منه دَين سابق: $amount';
+  }
+
+  @override
+  String includesDebtOnTop(String amount) {
+    return 'دُفع معها دَين سابق: $amount';
+  }
+
+  @override
+  String debtAddedToFareNote(String amount) {
+    return 'سيُضاف $amount إلى أجرة هذه الرحلة، وهو رسم إلغاء سابق لم يُسدَّد.';
+  }
 }

@@ -111,6 +111,7 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
   }
 
   Widget _tile(WalletTransaction t) {
+    final local = AppLocalizations.of(context)!;
     final isDebit = t.amount < 0;
     final route = [
       if (t.pickupAddress?.trim().isNotEmpty == true) t.pickupAddress!.trim(),
@@ -148,7 +149,11 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.type.replaceAll('_', ' '),
+                  switch (t.type) {
+                    'CANCELLATION_FEE' => local.walletTxCancellationFee,
+                    'RIDE_PAYMENT' => local.walletTxRidePayment,
+                    _ => t.type.replaceAll('_', ' '),
+                  },
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 if (route.isNotEmpty) ...[

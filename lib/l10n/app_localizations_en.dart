@@ -1433,6 +1433,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sosButton => 'Emergency SOS';
 
   @override
+  String get sosFailed => 'Could not send the emergency alert. Call emergency services directly.';
+
+  @override
   String get sosActivated => 'Emergency alert sent';
 
   @override
@@ -1930,6 +1933,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get availableBalance => 'Available balance';
 
   @override
+  String get outstandingBalance => 'You owe a balance from a past cancellation fee';
+
+  @override
+  String get walletTxRidePayment => 'Ride payment';
+
+  @override
+  String get walletTxCancellationFee => 'Cancellation fee';
+
+  @override
   String get cardPayment => 'Card';
 
   @override
@@ -2161,4 +2173,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rideAlreadyActive => 'You already have an active ride. Finish or cancel it before requesting another.';
+
+  @override
+  String get amountToPay => 'Amount to pay';
+
+  @override
+  String get finalPrice => 'Final fare';
+
+  @override
+  String includesPreviousDebt(String amount) {
+    return 'Includes a previous debt of $amount';
+  }
+
+  @override
+  String includesDebtOnTop(String amount) {
+    return 'A previous debt of $amount was paid with it';
+  }
+
+  @override
+  String debtAddedToFareNote(String amount) {
+    return '$amount from an unpaid cancellation fee will be added to this ride\'s fare.';
+  }
 }

@@ -135,6 +135,14 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         await logout();
         return false;
       case RefreshOutcome.noSession:
+        // An expired access token with no refresh token (e.g. left over from
+        // an older build) can never recover: sign out so the login screen
+        // shows instead of a home screen whose every request is a 401.
+        if (!stillValid) {
+          await logout();
+          return false;
+        }
+        return true;
       case RefreshOutcome.transientFailure:
         return stillValid;
     }

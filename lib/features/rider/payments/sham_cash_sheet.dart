@@ -1,3 +1,4 @@
+import '../../../core/widgets/overlay_notice.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import '../../../core/widgets/sham_cash_qr.dart';
 import 'package:flutter/material.dart';
@@ -95,12 +96,7 @@ class _ShamCashSheetState extends State<_ShamCashSheet> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
-            backgroundColor: Colors.red,
-          ),
-        );
+        showOverlayNotice(context, localizeApiError(e.toString(), AppLocalizations.of(context)!), Colors.red);
         setState(() => _submitting = false);
       }
     }
@@ -261,11 +257,7 @@ class _ShamCashSheetState extends State<_ShamCashSheet> {
               icon: const Icon(Icons.copy_rounded, size: 18),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: copy));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(AppLocalizations.of(context)!.copiedToClipboard),
-                  ),
-                );
+                showOverlayNotice(context, AppLocalizations.of(context)!.copiedToClipboard, Colors.black87);
               },
             ),
         ],

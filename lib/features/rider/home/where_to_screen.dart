@@ -314,11 +314,6 @@ class _WhereToScreenState extends State<WhereToScreen> {
                       l.currentLocation,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: Text(
-                      widget.title == l.from
-                          ? l.shareLocationDesc
-                          : '${l.currentLocation} — ${l.shareLocationDesc}',
-                    ),
                     onTap: () => _useCurrentLocation(l),
                   ),
                   Padding(

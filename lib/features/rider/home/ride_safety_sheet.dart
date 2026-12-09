@@ -1,3 +1,4 @@
+import '../../../core/widgets/overlay_notice.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -52,12 +53,7 @@ class _RideSafetySheetState extends State<_RideSafetySheet> {
     // the rider must know the call didn't go through so they can dial
     // manually instead of assuming help is on the way.
     final local = AppLocalizations.of(context)!;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(local.couldNotPlaceCall(uri.path)),
-        backgroundColor: Colors.red,
-      ),
-    );
+    showOverlayNotice(context, local.couldNotPlaceCall(uri.path), Colors.red);
   }
 
   Future<void> _sos() async {
@@ -76,12 +72,7 @@ class _RideSafetySheetState extends State<_RideSafetySheet> {
     setState(() => _sending = false);
 
     final local = AppLocalizations.of(context)!;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(ok ? local.sosActivated : local.complaintError),
-        backgroundColor: ok ? Colors.green : Colors.red,
-      ),
-    );
+    showOverlayNotice(context, ok ? local.sosActivated : local.sosFailed, ok ? Colors.green : Colors.red);
     if (ok) Navigator.pop(context);
   }
 
@@ -160,12 +151,7 @@ class _RideSafetySheetState extends State<_RideSafetySheet> {
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showOverlayNotice(context, localizeApiError(e.toString(), AppLocalizations.of(context)!), Colors.red);
     } finally {
       if (mounted) setState(() => _reporting = false);
     }

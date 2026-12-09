@@ -1029,22 +1029,31 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
       await showShamCashPaymentSheet(
         context,
         rideId: rideId,
-        estimatedFare: primaryShare ?? current?.displayFare,
+        // Fallback only (the sheet shows the server's amount). The debt stays
+        // with this rider even when the fare is split.
+        estimatedFare: primaryShare != null
+            ? primaryShare + current!.debtCollected
+            : current?.amountDue,
       );
       if (mounted && current?.passengerRating == null) {
-        _showRatingDialog(rideId, fare: current?.displayFare);
+        _showRatingDialog(rideId, current);
       }
       return;
     }
     if (current?.passengerRating != null) return;
-    _showRatingDialog(rideId, fare: current?.displayFare);
+    _showRatingDialog(rideId, current);
   }
 
-  void _showRatingDialog(int rideId, {double? fare}) {
+  void _showRatingDialog(int rideId, RideModel? ride) {
+    // With a split fare this rider owes their share; the debt stays with them.
+    final share = ride?.splitFareAccepted == true
+        ? (ride!.splitFare!['primaryShare'] as num?)?.toDouble()
+        : null;
     showRideRatingSheet(
       context,
       rideId: rideId,
-      suggestedFare: fare,
+      amountDue: share != null ? share + ride!.debtCollected : ride?.amountDue,
+      debt: ride?.debtCollected ?? 0,
     );
   }
 
@@ -1066,7 +1075,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
           ),
           TextButton(
             onPressed: () => Navigator.pop(dlgCtx, true),
-            child: Text(local.cancel),
+            child: Text(local.cancelRideAction),
           ),
         ],
       ),
@@ -1108,7 +1117,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
           ),
           TextButton(
             onPressed: () => Navigator.pop(dlgCtx, true),
-            child: Text(local.cancel),
+            child: Text(local.cancelRideAction),
           ),
         ],
       ),

@@ -16,6 +16,7 @@ import '../promotions/promo_provider.dart';
 import '../widgets/surge_badge.dart';
 import '../../../core/services/ride_booking_offline.dart';
 import '../../../core/widgets/a11y.dart';
+import '../../../core/widgets/overlay_notice.dart';
 import 'where_to_screen.dart';
 import 'rider_vehicle_options.dart';
 import 'rider_catalog_service.dart';
@@ -44,10 +45,26 @@ class RiderRequestSheet extends StatefulWidget {
 class _RiderRequestSheetState extends State<RiderRequestSheet> {
   LatLng? _pickupLatLng;
   String? _pickupAddress;
+  // Unpaid cancellation fees, added to the fare of this ride.
+  double _debt = 0;
+  // The sheet is a modal route, so it is not rebuilt when the home screen
+  // changes its vehicle; it has to keep the choice itself.
+  late String _vehicle = widget.selectedVehicle;
+  int _estimateRequest = 0;
+
+  Future<void> _loadDebt() async {
+    try {
+      final balance = await RiderService.instance.getWalletBalance();
+      if (mounted && balance < 0) setState(() => _debt = -balance);
+    } catch (_) {
+      // Informational only: the server applies the debt either way.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadDebt();
     _pickupLatLng = widget.currentLocation ??
         (AppDefaultLocation.pinToDamascus ? AppDefaultLocation.damascus : null);
   }
@@ -102,17 +119,10 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
   bool _splitFareEnabled = false;
   final _splitPhoneCtrl = TextEditingController();
   int _splitPercent = 50;
-  bool _isPool = false;
-  int _poolMaxSeats = 2;
 
   void _showLocationRequired() {
     final local = AppLocalizations.of(context)!;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(local.enableLocationPermission),
-        backgroundColor: Colors.orange,
-      ),
-    );
+    showOverlayNotice(context, local.enableLocationPermission, Colors.orange);
   }
 
   Future<void> _openSearch({bool pickup = false}) async {
@@ -181,6 +191,8 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
 
   Future<void> _fetchFareEstimate(double lat, double lng) async {
     final pickup = _pickup!;
+    // A slow earlier answer must not overwrite the price of a newer choice.
+    final request = ++_estimateRequest;
     try {
       final data = await RiderService.instance.estimateFare(
         pickupLat: pickup.latitude,
@@ -188,11 +200,11 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         dropoffLat: lat,
         dropoffLng: lng,
         vehicleType:
-            _accessibilityRequired ? 'wheelchair_accessible' : widget.selectedVehicle,
+            _accessibilityRequired ? 'wheelchair_accessible' : _vehicle,
         promoCode: context.read<PromoProvider>().code,
         stops: _stops.isEmpty ? null : _stops,
       );
-      if (!mounted) return;
+      if (!mounted || request != _estimateRequest) return;
 
       final selected = data['selected'] as Map<String, dynamic>? ?? {};
       final surge = data['surge'] as Map<String, dynamic>?;
@@ -213,18 +225,19 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
 
       final promoError = data['promoError']?.toString();
       if (promoError != null && promoError.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(promoError), backgroundColor: Colors.orange),
-        );
+        showOverlayNotice(context, promoError, Colors.orange);
       }
-    } catch (_) {
-      if (!mounted) return;
+    } catch (e) {
+      if (!mounted || request != _estimateRequest) return;
       setState(() => _fare = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.fareEstimateFailed),
-          backgroundColor: Colors.red,
-        ),
+      final l = AppLocalizations.of(context)!;
+      showOverlayNotice(
+        context,
+        // "Try again" is useless advice for a stop outside the service area.
+        e.toString().contains('Outside the service area')
+            ? localizeApiError(e.toString(), l)
+            : l.fareEstimateFailed,
+        Colors.red,
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -249,12 +262,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       if (!mounted) return;
       setState(() => _loading = false);
       final t = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.fareEstimateFailed),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showOverlayNotice(context, t.fareEstimateFailed, Colors.red);
     });
   }
 
@@ -270,9 +278,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       if (locs.isEmpty) {
         setState(() => _loading = false);
         final t = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.locationPickFor(title))),
-        );
+        showOverlayNotice(context, t.locationPickFor(title), Colors.black87);
         return;
       }
       _applyDestination(
@@ -284,16 +290,12 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       if (!mounted) return;
       setState(() => _loading = false);
       final t = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.locationPickFailed),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showOverlayNotice(context, t.locationPickFailed, Colors.red);
     }
   }
 
   void _onVehicleTap(String type) {
+    setState(() => _vehicle = type);
     widget.onVehicleChanged(type);
     if (_confirming && _destLat != null && _destLng != null) {
       setState(() => _loading = true);
@@ -318,13 +320,21 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
     final pickup = _pickup;
     if (pickup == null || _destLat == null) return;
 
+    // Never book at a price the rider has not seen: fetch it and let them
+    // confirm again. If it still cannot be fetched (offline), carry on so the
+    // request can be queued.
+    if (_fare == null) {
+      setState(() => _loading = true);
+      await _fetchFareEstimate(_destLat!, _destLng!);
+      if (!mounted || _fare != null) return;
+    }
+
     if (_splitFareEnabled &&
         normalizePhoneForTel(_splitPhoneCtrl.text.trim()) == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.splitFarePhoneInvalid),
-          backgroundColor: Colors.red,
-        ),
+      showOverlayNotice(
+        context,
+        AppLocalizations.of(context)!.splitFarePhoneInvalid,
+        Colors.red,
       );
       return;
     }
@@ -364,7 +374,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         dropoffLng: _destLng!,
         pickupAddress: _pickupLabel(context),
         dropoffAddress: _destination,
-        vehicleType: widget.selectedVehicle,
+        vehicleType: _vehicle,
         promoCode: promoCode,
         paymentMethod: paymentMethod,
         accessibilityRequired: accessible,
@@ -372,8 +382,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         splitFarePhone: _splitFareEnabled ? _splitPhoneCtrl.text.trim() : null,
         splitFarePercent: _splitFareEnabled ? _splitPercent : null,
         marketCode: market.code,
-        isPool: _isPool,
-        poolMaxSeats: _isPool ? _poolMaxSeats : null,
+        quotedFare: _originalFare ?? _fare,
       );
       final result = await RideBookingOffline.submit(payload);
       if (!mounted) return;
@@ -397,12 +406,16 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       widget.onRideCreated(result.ride!);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-        ),
+      final priceChanged = e.toString().contains('The price changed');
+      // Show the new fare so the rider confirms what they will actually pay.
+      if (priceChanged && _destLat != null && _destLng != null) {
+        await _fetchFareEstimate(_destLat!, _destLng!);
+        if (!mounted) return;
+      }
+      showOverlayNotice(
+        context,
+        localizeApiError(e.toString(), AppLocalizations.of(context)!),
+        priceChanged ? Colors.orange.shade900 : Colors.red,
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -454,7 +467,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         _routeEditor(local),
         const SizedBox(height: 14),
         RiderVehicleChips(
-          selectedVehicle: widget.selectedVehicle,
+          selectedVehicle: _vehicle,
           vehicles: RiderCatalogService.instance.vehicles,
           onChanged: _onVehicleTap,
           local: local,
@@ -739,7 +752,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
                   _chip(
                     Icons.directions_car_rounded,
                     vehicleLabel(
-                      widget.selectedVehicle,
+                      _vehicle,
                       car: AppLocalizations.of(context)!.car,
                       van: AppLocalizations.of(context)!.van,
                       taxi: AppLocalizations.of(context)!.taxi,
@@ -776,6 +789,31 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
 
         const SizedBox(height: 16),
 
+        if (_debt > 0) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange.shade200),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, color: Colors.orange.shade800, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    AppLocalizations.of(context)!
+                        .debtAddedToFareNote(CurrencyUtils.formatSyp(_debt)),
+                    style: TextStyle(color: Colors.orange.shade900, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+
         A11yHeader(
           label: AppLocalizations.of(context)!.paymentMethodLabel,
           child: Text(
@@ -810,73 +848,6 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         ),
 
         const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: Colors.teal.shade50,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.teal.shade100),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.people_outline, color: Colors.teal.shade700, size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppLocalizations.of(context)!.poolRideTitle,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      AppLocalizations.of(context)!.poolRideSubtitle,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: _isPool,
-                activeColor: Colors.teal,
-                onChanged: _loading
-                    ? null
-                    : (v) => setState(() {
-                          _isPool = v;
-                          if (v && _stops.isNotEmpty) {
-                            _stops.clear();
-                          }
-                        }),
-              ),
-            ],
-          ),
-        ),
-        if (_isPool) ...[
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text(
-                AppLocalizations.of(context)!.poolPassengersLabel,
-                style: TextStyle(color: Colors.grey[700], fontSize: 13),
-              ),
-              const Spacer(),
-              DropdownButton<int>(
-                value: _poolMaxSeats,
-                items: [2, 3, 4]
-                    .map(
-                      (n) => DropdownMenuItem(
-                        value: n,
-                        child: Text('$n'),
-                      ),
-                    )
-                    .toList(),
-                onChanged: _loading ? null : (v) => setState(() => _poolMaxSeats = v ?? 2),
-              ),
-            ],
-          ),
-        ],
-
-        const SizedBox(height: 16),
         A11yHeader(
           label: AppLocalizations.of(context)!.multiStopTitle,
           child: Row(
@@ -891,7 +862,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
                 ),
               ),
               TextButton.icon(
-                onPressed: _loading || _isPool ? null : _addStop,
+                onPressed: _loading ? null : _addStop,
                 icon: const Icon(Icons.add_location_alt_outlined, size: 18),
                 label: Text(AppLocalizations.of(context)!.addStop),
               ),

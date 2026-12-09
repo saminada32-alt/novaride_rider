@@ -1,3 +1,4 @@
+import '../../../core/widgets/overlay_notice.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +10,8 @@ import '../services/rider_service.dart';
 Future<void> showRideRatingSheet(
   BuildContext context, {
   required int rideId,
-  double? suggestedFare,
+  double? amountDue,
+  double debt = 0,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -21,16 +23,18 @@ Future<void> showRideRatingSheet(
     ),
     builder: (ctx) => _RideRatingSheet(
       rideId: rideId,
-      suggestedFare: suggestedFare,
+      amountDue: amountDue,
+      debt: debt,
     ),
   );
 }
 
 class _RideRatingSheet extends StatefulWidget {
   final int rideId;
-  final double? suggestedFare;
+  final double? amountDue;
+  final double debt;
 
-  const _RideRatingSheet({required this.rideId, this.suggestedFare});
+  const _RideRatingSheet({required this.rideId, this.amountDue, this.debt = 0});
 
   @override
   State<_RideRatingSheet> createState() => _RideRatingSheetState();
@@ -80,12 +84,7 @@ class _RideRatingSheetState extends State<_RideRatingSheet> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(localizeApiError(e.toString(), AppLocalizations.of(context)!)),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showOverlayNotice(context, localizeApiError(e.toString(), AppLocalizations.of(context)!), Colors.red);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -125,6 +124,20 @@ class _RideRatingSheetState extends State<_RideRatingSheet> {
             const SizedBox(height: 6),
             Text(l.howWasYourTrip, style: TextStyle(color: Colors.grey[600])),
             const SizedBox(height: 12),
+            if (widget.amountDue != null) ...[
+              Text(
+                '${l.amountToPay}: ${CurrencyUtils.formatSyp(widget.amountDue)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              if (widget.debt > 0)
+                Text(
+                  l.includesPreviousDebt(CurrencyUtils.formatSyp(widget.debt)),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: Colors.orange.shade900),
+                ),
+              const SizedBox(height: 12),
+            ],
             Semantics(
               label: l.ratingStarsLabel,
               child: Row(
@@ -219,6 +232,7 @@ class _RideRatingSheetState extends State<_RideRatingSheet> {
                       onPressed: _submitting ? null : _submit,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.black,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

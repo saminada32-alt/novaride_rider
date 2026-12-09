@@ -2939,6 +2939,12 @@ abstract class AppLocalizations {
   /// **'Emergency SOS'**
   String get sosButton;
 
+  /// No description provided for @sosFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the emergency alert. Call emergency services directly.'**
+  String get sosFailed;
+
   /// No description provided for @sosActivated.
   ///
   /// In en, this message translates to:
@@ -3857,6 +3863,24 @@ abstract class AppLocalizations {
   /// **'Available balance'**
   String get availableBalance;
 
+  /// No description provided for @outstandingBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe a balance from a past cancellation fee'**
+  String get outstandingBalance;
+
+  /// No description provided for @walletTxRidePayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride payment'**
+  String get walletTxRidePayment;
+
+  /// No description provided for @walletTxCancellationFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancellation fee'**
+  String get walletTxCancellationFee;
+
   /// No description provided for @cardPayment.
   ///
   /// In en, this message translates to:
@@ -4294,6 +4318,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You already have an active ride. Finish or cancel it before requesting another.'**
   String get rideAlreadyActive;
+
+  /// No description provided for @amountToPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount to pay'**
+  String get amountToPay;
+
+  /// No description provided for @finalPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Final fare'**
+  String get finalPrice;
+
+  /// No description provided for @includesPreviousDebt.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes a previous debt of {amount}'**
+  String includesPreviousDebt(String amount);
+
+  /// No description provided for @includesDebtOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'A previous debt of {amount} was paid with it'**
+  String includesDebtOnTop(String amount);
+
+  /// No description provided for @debtAddedToFareNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} from an unpaid cancellation fee will be added to this ride\'s fare.'**
+  String debtAddedToFareNote(String amount);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

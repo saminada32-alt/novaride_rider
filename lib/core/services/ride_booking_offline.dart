@@ -28,7 +28,10 @@ class RideBookingOffline {
       return (queued: false, ride: ride);
     } catch (e) {
       if (isNetworkError(e)) {
-        await OfflineRideQueueService.instance.enqueue(payload);
+        // The queued request is sent later; a quote from now would be stale.
+        await OfflineRideQueueService.instance.enqueue(
+          Map<String, dynamic>.of(payload)..remove('quotedFare'),
+        );
         return (queued: true, ride: null);
       }
       rethrow;
