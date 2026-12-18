@@ -1319,6 +1319,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cancel_ride_confirm => 'هل أنت متأكد من إلغاء هذه الرحلة؟';
 
   @override
+  String cancelRideConfirmWithFee(String amount) {
+    return 'هل أنت متأكد من إلغاء هذه الرحلة؟ سيتم احتساب رسم إلغاء قدره $amount، وسيُضاف إلى رحلتك القادمة إن لم تدفعه الآن.';
+  }
+
+  @override
   String get ride_cancelled => 'تم إلغاء الرحلة';
 
   @override

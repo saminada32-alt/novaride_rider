@@ -384,6 +384,24 @@ class RiderService {
     return _parse(res);
   }
 
+  /// Fee that cancelling [rideId] right now would cost, or null if unknown
+  /// (older server, offline). The dialog falls back to the generic text.
+  Future<double?> fetchCancelFee(int rideId) async {
+    try {
+      final tok = await _token();
+      if (tok == null) return null;
+      final res = await http
+          .get(Uri.parse('${Api.base}/rides/$rideId/cancel-fee'), headers: _auth(tok))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final fee = data is Map ? data['fee'] : null;
+      return fee is num ? fee.toDouble() : double.tryParse('$fee');
+    } catch (_) {
+      return null;
+    }
+  }
+
   // ─── Cancel Ride ──────────────────────────────────────────
   // يطابق: PATCH /rides/:id/cancel
   Future<void> cancelRide(int rideId, {String? reason}) async {

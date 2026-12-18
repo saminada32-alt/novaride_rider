@@ -437,6 +437,8 @@
     "your_driver_is_on_the_way": "Your driver is on the way.",
     "cancel_ride": "Cancel Ride?",
     "cancel_ride_confirm": "Are you sure you want to cancel this ride?",
+    "cancelRideConfirmWithFee": "Are you sure you want to cancel this ride? A cancellation fee of {amount} will be charged, and it is added to your next ride if you don't pay it now.",
+    "@cancelRideConfirmWithFee": {"placeholders": {"amount": {"type": "String"}}},
     "ride_cancelled": "Ride cancelled",
     "findYourDriver": "Finding your driver...",
     "yourDriverIsOnTheWay": "Your driver is on the way",

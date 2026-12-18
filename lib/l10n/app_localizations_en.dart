@@ -1319,6 +1319,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel_ride_confirm => 'Are you sure you want to cancel this ride?';
 
   @override
+  String cancelRideConfirmWithFee(String amount) {
+    return 'Are you sure you want to cancel this ride? A cancellation fee of $amount will be charged, and it is added to your next ride if you don\'t pay it now.';
+  }
+
+  @override
   String get ride_cancelled => 'Ride cancelled';
 
   @override

@@ -2711,6 +2711,12 @@ abstract class AppLocalizations {
   /// **'Are you sure you want to cancel this ride?'**
   String get cancel_ride_confirm;
 
+  /// No description provided for @cancelRideConfirmWithFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to cancel this ride? A cancellation fee of {amount} will be charged, and it is added to your next ride if you don\'t pay it now.'**
+  String cancelRideConfirmWithFee(String amount);
+
   /// No description provided for @ride_cancelled.
   ///
   /// In en, this message translates to:

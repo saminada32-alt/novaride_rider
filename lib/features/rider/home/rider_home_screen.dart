@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 //import '../../../core/services/rider_socket_service.dart';
+import '../../../core/utils/currency_utils.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:novaride_rider/core/services/rider_socket_service.dart';
@@ -84,6 +85,9 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
   Timer? _pollTimer;
   Timer? _scheduledPollTimer;
   final Set<int> _ratingShownFor = {};
+  // Rides this rider cancelled themselves: the server echoes CANCELLED back, and
+  // telling them "this ride is no longer active" right after they chose to cancel is confusing.
+  final Set<int> _selfCancelledRides = {};
 
   // Animations
   late AnimationController _bottomCtrl;
@@ -163,15 +167,23 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
           _onRideCompleted(rideId, ride: finished);
           _checkActiveRide();
         } else if (status == 'CANCELLED') {
+          final cancelledByMe = rideId != null && _selfCancelledRides.remove(rideId);
           _resetAfterRide(rideId: rideId);
-          final local = AppLocalizations.of(context)!;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(local.rideNoLongerActive),
-              backgroundColor: Colors.orange,
-            ),
-          );
+          if (!cancelledByMe) {
+            final local = AppLocalizations.of(context)!;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(local.rideNoLongerActive),
+                backgroundColor: Colors.orange,
+              ),
+            );
+          }
           _checkActiveRide();
+        } else if (status == 'NO_DRIVER_FOUND') {
+          // Used to fall through to _refreshActiveRide, which silently dropped the
+          // ride: the rider saw the search just vanish, with no message and no retry.
+          _resetAfterRide(rideId: rideId);
+          unawaited(_announceNoDriverFound());
         } else if (status == 'SEARCHING' && rideId != null) {
           _joinedTripId = rideId;
           RiderSocketService.instance.joinTrip(rideId);
@@ -794,6 +806,22 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     } catch (_) {}
   }
 
+  /// The search ended without a driver: tell the rider and offer to search again.
+  Future<void> _announceNoDriverFound() async {
+    await _checkRetryableRides();
+    if (!mounted) return;
+    final local = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(local.noDriverFoundRetry),
+        action: _retryableRide == null
+            ? null
+            : SnackBarAction(label: local.retry, onPressed: _retryRideSearch),
+      ),
+    );
+    await _checkActiveRide();
+  }
+
   Future<void> _retryRideSearch() async {
     final ride = _retryableRide;
     if (ride == null || _retryingSearch) return;
@@ -869,7 +897,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
               ),
             );
           }
-        } else if (mounted) {
+        } else if (mounted && !_selfCancelledRides.remove(ride.id)) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(AppLocalizations.of(context)!.rideNoLongerActive),
@@ -1063,11 +1091,16 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     if (ride == null) return;
     HapticFeedback.mediumImpact();
     final local = AppLocalizations.of(context)!;
+    final fee = await RiderService.instance.fetchCancelFee(ride.id);
+    if (!mounted) return;
+    final confirmText = (fee != null && fee > 0)
+        ? local.cancelRideConfirmWithFee(CurrencyUtils.formatSyp(fee))
+        : local.cancel_ride_confirm;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dlgCtx) => AlertDialog(
         title: Text(local.cancel_ride),
-        content: Text(local.cancel_ride_confirm),
+        content: Text(confirmText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dlgCtx, false),
@@ -1082,6 +1115,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     );
     if (ok != true || !mounted) return;
     try {
+      _selfCancelledRides.add(ride.id);
       await RiderService.instance.cancelRide(ride.id);
       _resetAfterRide(rideId: ride.id);
       if (mounted) {
@@ -1090,6 +1124,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         );
       }
     } catch (e) {
+      _selfCancelledRides.remove(ride.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

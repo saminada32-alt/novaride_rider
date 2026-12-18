@@ -47,7 +47,7 @@ class _RideRatingSheetState extends State<_RideRatingSheet> {
   final Set<String> _tags = {};
   int _tipIndex = 0;
 
-  static const _tipOptions = [0, 1000, 2000, 5000, 10000];
+  static const _tipOptions = [0, 10, 20, 50, 100];
 
   List<String> _tagOptions(AppLocalizations l) => [
         l.ratingTagClean,

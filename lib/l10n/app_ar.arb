@@ -436,6 +436,8 @@
     "your_driver_is_on_the_way": ".سائقك في الطريق.",
     "cancel_ride": "إلغاء الرحلة؟",
     "cancel_ride_confirm": "هل أنت متأكد من إلغاء هذه الرحلة؟",
+    "cancelRideConfirmWithFee": "هل أنت متأكد من إلغاء هذه الرحلة؟ سيتم احتساب رسم إلغاء قدره {amount}، وسيُضاف إلى رحلتك القادمة إن لم تدفعه الآن.",
+    "@cancelRideConfirmWithFee": {"placeholders": {"amount": {"type": "String"}}},
     "ride_cancelled": "تم إلغاء الرحلة",
     "findYourDriver": "ابحث عن سائقك...",
     "yourDriverIsOnTheWay": "سائقك في الطريق",
