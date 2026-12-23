@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -37,6 +38,7 @@ class _MyAppState extends State<MyApp> {
     final ctrl = context.watch<AppController>();
 
     return MaterialApp(
+      theme: AppTheme.light(),
       debugShowCheckedModeBanner: false,
       navigatorKey: appNavigatorKey,
       locale: ctrl.locale,

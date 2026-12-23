@@ -41,7 +41,7 @@ class RiderBenefitsScreen extends StatelessWidget {
               icon: Icons.family_restroom_outlined,
               title: local.familyProfile,
               subtitle: local.benefitsFamilySubtitle,
-              color: Colors.indigo,
+              color: Colors.blueGrey,
               onTap: () => _open(context, const FamilyProfileScreen()),
             ),
             _BenefitTile(
@@ -55,7 +55,7 @@ class RiderBenefitsScreen extends StatelessWidget {
               icon: Icons.card_giftcard_outlined,
               title: local.referralTitle,
               subtitle: local.benefitsReferralSubtitle,
-              color: Colors.purple,
+              color: Colors.teal,
               onTap: () => _open(context, const ReferralScreen()),
             ),
             _BenefitTile(

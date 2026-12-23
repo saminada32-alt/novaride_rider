@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utils/currency_utils.dart';
 import '../../../core/widgets/a11y.dart';
@@ -52,7 +53,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Colors.green))
+          ? const SkeletonList()
           : RefreshIndicator(
               color: Colors.green,
               onRefresh: _load,

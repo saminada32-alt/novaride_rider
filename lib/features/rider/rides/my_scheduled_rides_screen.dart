@@ -1,3 +1,5 @@
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/skeleton.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utils/currency_utils.dart';
@@ -173,7 +175,7 @@ class _MyScheduledRidesScreenState extends State<MyScheduledRidesScreen> {
         surfaceTintColor: Colors.transparent,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Colors.black))
+          ? const SkeletonList(rowHeight: 96)
           : RefreshIndicator(
               onRefresh: _load,
               child: _rides.isEmpty ? _emptyState(l) : _list(l),
@@ -182,29 +184,10 @@ class _MyScheduledRidesScreenState extends State<MyScheduledRidesScreen> {
     );
   }
 
-  Widget _emptyState(AppLocalizations l) => ListView(
-        children: [
-          const SizedBox(height: 120),
-          Icon(Icons.event_busy_rounded, size: 64, color: Colors.grey.shade300),
-          const SizedBox(height: 16),
-          Center(
-            child: Text(
-              l.noScheduledRides,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.black54,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Center(
-            child: Text(
-              l.noScheduledRidesHint,
-              style: const TextStyle(fontSize: 13, color: Colors.black38),
-            ),
-          ),
-        ],
+  Widget _emptyState(AppLocalizations l) => EmptyState(
+        icon: Icons.event_busy_rounded,
+        title: l.noScheduledRides,
+        subtitle: l.noScheduledRidesHint,
       );
 
   Widget _list(AppLocalizations l) => ListView.separated(

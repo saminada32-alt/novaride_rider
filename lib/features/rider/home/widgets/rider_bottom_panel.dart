@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/widgets/a11y.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../rider_vehicle_options.dart';
-import 'rider_vehicle_chips.dart';
+import 'home_promo_banner.dart';
+import 'quick_places_row.dart';
 
 class RiderBottomPanel extends StatefulWidget {
   final String selectedVehicle;
@@ -12,6 +13,8 @@ class RiderBottomPanel extends StatefulWidget {
   final void Function(String) onVehicleChanged;
   final VoidCallback onWhereTap;
   final VoidCallback onLaterTap;
+  final void Function(QuickPlaceKind kind, String? address) onQuickPlaceTap;
+  final void Function(QuickPlaceKind kind) onQuickPlaceEdit;
   final AppLocalizations local;
   final ScrollController? scrollController;
   final double sheetSize;
@@ -25,6 +28,8 @@ class RiderBottomPanel extends StatefulWidget {
     required this.onVehicleChanged,
     required this.onWhereTap,
     required this.onLaterTap,
+    required this.onQuickPlaceTap,
+    required this.onQuickPlaceEdit,
     required this.local,
     this.scrollController,
     this.sheetSize = 0.22,
@@ -39,8 +44,6 @@ class _RiderBottomPanelState extends State<RiderBottomPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final isAr = Localizations.localeOf(context).languageCode == 'ar';
-
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -155,16 +158,16 @@ class _RiderBottomPanelState extends State<RiderBottomPanel> {
               ),
             ),
           ),
-          const SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: RiderVehicleChips(
-              selectedVehicle: widget.selectedVehicle,
-              vehicles: widget.vehicles,
-              onChanged: widget.onVehicleChanged,
-              local: widget.local,
-              compact: !_expanded,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: QuickPlacesRow(
+              onTap: widget.onQuickPlaceTap,
+              onEdit: widget.onQuickPlaceEdit,
             ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: HomePromoBanner(),
           ),
           if (_expanded) ...[
             Padding(
@@ -210,16 +213,6 @@ class _RiderBottomPanelState extends State<RiderBottomPanel> {
                         ],
                       ),
                     ),
-                  ...widget.vehicles.map((v) => _rideTypeRow(v, isAr)),
-                  const SizedBox(height: 4),
-                  Text(
-                    widget.local.pricesmayvary,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.grey.shade500,
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -227,67 +220,6 @@ class _RiderBottomPanelState extends State<RiderBottomPanel> {
             const SizedBox(height: 12),
           SizedBox(height: MediaQuery.of(context).padding.bottom + 10),
         ],
-      ),
-    );
-  }
-
-  Widget _rideTypeRow(VehicleOption v, bool isAr) {
-    final selected = widget.selectedVehicle == v.id;
-    final label = v.displayLabel(
-      isAr,
-      car: widget.local.car,
-      van: widget.local.van,
-      taxi: widget.local.taxi,
-      accessible: widget.local.accessibleRide,
-      moto: widget.local.vehicleMoto,
-    );
-    final subtitle = v.displaySubtitle(isAr, widget.local);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: selected ? Colors.grey.shade100 : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: () => widget.onVehicleChanged(v.id),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            child: Row(
-              children: [
-                Icon(v.icon, size: 22, color: Colors.black87),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (selected)
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    size: 18,
-                    color: Colors.black,
-                  ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

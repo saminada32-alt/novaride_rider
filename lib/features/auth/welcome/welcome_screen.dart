@@ -95,7 +95,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Color(0xFF0f172a),
+                          Color(0xFF111111),
                           Color(0xFF14532d),
                           Color(0xFF052e16),
                         ],

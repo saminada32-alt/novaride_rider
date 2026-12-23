@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:country_code_picker/country_code_picker.dart';
@@ -151,7 +152,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 20),
               if (_loadingPolicies)
-                const Center(child: CircularProgressIndicator())
+                const SkeletonStack(count: 3, rowHeight: 56, leading: false)
               else if (_policyDocs.isEmpty)
                 Text(
                   l.policiesFullText,

@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/reverse_geocoder_service.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +21,16 @@ import '../../../core/widgets/overlay_notice.dart';
 import 'where_to_screen.dart';
 import 'rider_vehicle_options.dart';
 import 'rider_catalog_service.dart';
-import 'widgets/rider_vehicle_chips.dart';
+import 'widgets/rider_vehicle_list.dart';
+import 'widgets/vehicle_illustration.dart';
+
+class PresetDestination {
+  final String title;
+  final String address;
+  final double? lat;
+  final double? lng;
+  const PresetDestination(this.title, this.address, {this.lat, this.lng});
+}
 
 class RiderRequestSheet extends StatefulWidget {
   final LatLng? currentLocation;
@@ -29,6 +39,12 @@ class RiderRequestSheet extends StatefulWidget {
   final void Function(RideModel) onRideCreated;
   final ScrollController? scrollController;
 
+  /// Lets the sheet open wider for the car and confirmation steps.
+  final DraggableScrollableController? sheetController;
+
+  /// A destination to go to straight away (the home / work shortcuts).
+  final PresetDestination? presetDestination;
+
   const RiderRequestSheet({
     super.key,
     required this.currentLocation,
@@ -36,6 +52,8 @@ class RiderRequestSheet extends StatefulWidget {
     required this.onVehicleChanged,
     required this.onRideCreated,
     this.scrollController,
+    this.sheetController,
+    this.presetDestination,
   });
 
   @override
@@ -65,8 +83,20 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
   void initState() {
     super.initState();
     _loadDebt();
-    _pickupLatLng = widget.currentLocation ??
+    _pickupLatLng =
+        widget.currentLocation ??
         (AppDefaultLocation.pinToDamascus ? AppDefaultLocation.damascus : null);
+    final preset = widget.presetDestination;
+    if (preset != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (preset.lat != null && preset.lng != null) {
+          _applyDestination(preset.address, preset.lat!, preset.lng!);
+        } else {
+          _tapSavedPlace(preset.title, preset.address);
+        }
+      });
+    }
   }
 
   Future<String?>? _pickupLookup;
@@ -88,12 +118,16 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
     final p = _pickupLatLng;
     if (p == null || _pickupAddress?.trim().isNotEmpty == true) return;
     final lang = Localizations.localeOf(context).languageCode;
-    final lookup = ReverseGeocoderService.instance
-        .addressFor(p.latitude, p.longitude, lang: lang == 'en' ? 'en' : 'ar');
+    final lookup = ReverseGeocoderService.instance.addressFor(
+      p.latitude,
+      p.longitude,
+      lang: lang == 'en' ? 'en' : 'ar',
+    );
     _pickupLookup = lookup;
     lookup.then((address) {
       if (!mounted || address == null || _pickupLatLng != p) return;
-      if (_pickupAddress?.trim().isNotEmpty == true) return; // rider chose one meanwhile
+      if (_pickupAddress?.trim().isNotEmpty == true)
+        return; // rider chose one meanwhile
       setState(() => _pickupAddress = address);
     });
   }
@@ -102,10 +136,14 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
 
   bool _loading = false;
   bool _confirming = false;
+  // Step 2 (choose the car) -> step 3 (confirm).
+  bool _vehiclePicked = false;
   String? _destination;
   double? _destLat;
   double? _destLng;
   double? _fare;
+  // Fare + trip time of every ride option for the current route.
+  Map<String, Map<String, dynamic>> _estimates = {};
   double? _distKm;
   double _surgeMultiplier = 1.0;
   String? _surgeLabel;
@@ -170,9 +208,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
     if (_pickup == null) return;
     final result = await Navigator.push<PlaceResult>(
       context,
-      MaterialPageRoute(
-        builder: (_) => WhereToScreen(pickupLocation: _pickup),
-      ),
+      MaterialPageRoute(builder: (_) => WhereToScreen(pickupLocation: _pickup)),
     );
     if (result == null || !mounted) return;
     setState(() {
@@ -199,8 +235,9 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         pickupLng: pickup.longitude,
         dropoffLat: lat,
         dropoffLng: lng,
-        vehicleType:
-            _accessibilityRequired ? 'wheelchair_accessible' : _vehicle,
+        vehicleType: _accessibilityRequired
+            ? 'wheelchair_accessible'
+            : _vehicle,
         promoCode: context.read<PromoProvider>().code,
         stops: _stops.isEmpty ? null : _stops,
       );
@@ -213,9 +250,31 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       setState(() {
         _distKm = (data['distanceKm'] as num?)?.toDouble();
         _fare = (selected['fare'] as num?)?.toDouble();
-        _originalFare = (selected['originalFare'] as num?)?.toDouble() ??
+        _estimates = {
+          for (final e in (data['estimates'] as List? ?? const []))
+            if (e is Map && e['vehicleType'] != null)
+              // The pricing table calls motorcycles "motor".
+              (e['vehicleType'] == 'motor'
+                  ? 'motorcycle'
+                  : e['vehicleType'].toString()): Map<String, dynamic>.from(
+                e,
+              ),
+        };
+        // The airport car exists only for airport trips. If the rider had it
+        // picked and then changed the destination, fall back to a plain car
+        // (the server priced `selected` as something else in that case).
+        if (_estimates.isNotEmpty && !_estimates.containsKey(_vehicle)) {
+          final fallback = _estimates.containsKey('car')
+              ? 'car'
+              : _estimates.keys.first;
+          _vehicle = fallback;
+          _fare = (_estimates[fallback]?['fare'] as num?)?.toDouble() ?? _fare;
+        }
+        _originalFare =
+            (selected['originalFare'] as num?)?.toDouble() ??
             (promo?['originalFare'] as num?)?.toDouble();
-        _discountAmount = (selected['discountAmount'] as num?)?.toDouble() ??
+        _discountAmount =
+            (selected['discountAmount'] as num?)?.toDouble() ??
             (promo?['discountAmount'] as num?)?.toDouble();
         _promoCode = promo?['code']?.toString();
         _surgeMultiplier = (surge?['multiplier'] as num?)?.toDouble() ?? 1.0;
@@ -255,8 +314,10 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       _destLat = lat;
       _destLng = lng;
       _confirming = true;
+      _vehiclePicked = false;
       _loading = true;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resizeSheet());
 
     _fetchFareEstimate(lat, lng).catchError((_) {
       if (!mounted) return;
@@ -281,11 +342,7 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         showOverlayNotice(context, t.locationPickFor(title), Colors.black87);
         return;
       }
-      _applyDestination(
-        address,
-        locs.first.latitude,
-        locs.first.longitude,
-      );
+      _applyDestination(address, locs.first.latitude, locs.first.longitude);
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -327,6 +384,14 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       setState(() => _loading = true);
       await _fetchFareEstimate(_destLat!, _destLng!);
       if (!mounted || _fare != null) return;
+    }
+    if (_fare != null && _fare! <= 0) {
+      showOverlayNotice(
+        context,
+        AppLocalizations.of(context)!.sameSpotNotice,
+        Colors.red,
+      );
+      return;
     }
 
     if (_splitFareEnabled &&
@@ -389,9 +454,9 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       if (result.queued) {
         Navigator.pop(context);
         announceForAccessibility(context, local.offlineRideQueued);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(local.offlineRideQueued)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(local.offlineRideQueued)));
         return;
       }
       if (promoCode != null) {
@@ -399,9 +464,9 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
       }
       Navigator.pop(context);
       if (_splitFareEnabled) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(local.splitFareInviteSent)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(local.splitFareInviteSent)));
       }
       widget.onRideCreated(result.ride!);
     } catch (e) {
@@ -424,7 +489,14 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final body = _confirming ? _buildConfirm() : _buildSearch();
+    final onVehicleStep = _confirming && !_vehiclePicked;
+    final pinned = onVehicleStep && widget.scrollController != null;
+    final body = !_confirming
+        ? _buildSearch()
+        : (_vehiclePicked
+              ? _buildConfirm()
+              : _buildVehiclePage(pinned: pinned));
+    final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Container(
       decoration: const BoxDecoration(
@@ -432,23 +504,47 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: widget.scrollController != null
-          ? ListView(
-              controller: widget.scrollController,
-              padding: EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                MediaQuery.of(context).padding.bottom + 16,
-              ),
-              children: [body],
+          ? Stack(
+              children: [
+                ListView(
+                  controller: widget.scrollController,
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    8,
+                    16,
+                    bottomInset + (pinned ? 92 : 16),
+                  ),
+                  children: [body],
+                ),
+                if (pinned)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        10,
+                        16,
+                        bottomInset + 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 12,
+                            offset: const Offset(0, -3),
+                          ),
+                        ],
+                      ),
+                      child: _vehicleContinueButton(),
+                    ),
+                  ),
+              ],
             )
           : Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                MediaQuery.of(context).padding.bottom + 16,
-              ),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, bottomInset + 16),
               child: body,
             ),
     );
@@ -466,12 +562,6 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         const SizedBox(height: 12),
         _routeEditor(local),
         const SizedBox(height: 14),
-        RiderVehicleChips(
-          selectedVehicle: _vehicle,
-          vehicles: RiderCatalogService.instance.vehicles,
-          onChanged: _onVehicleTap,
-          local: local,
-        ),
         const SizedBox(height: 16),
         Text(
           local.suggestions,
@@ -517,7 +607,10 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
               onTap: () => _openSearch(pickup: true),
               borderRadius: BorderRadius.circular(10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     const Icon(
@@ -563,7 +656,10 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
               onTap: () => _openSearch(),
               borderRadius: BorderRadius.circular(10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 14,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -600,194 +696,428 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
   // ════════════════════════════════════════════════════════
   // شاشة التأكيد
   // ════════════════════════════════════════════════════════
-  Widget _buildConfirm() {
+  // ─── Step 2: choose the car ─────────────────────────────────────────────
+  Widget _buildVehiclePage({required bool pinned}) {
+    final l = AppLocalizations.of(context)!;
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _handle(),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        _stepHeader(l.chooseYourRide, () => _go(confirming: false)),
+        const SizedBox(height: 14),
+        _routeSummary(compact: true),
+        const SizedBox(height: 14),
+        if (_estimates.isEmpty)
+          const SkeletonStack(count: 4, rowHeight: 88, padding: EdgeInsets.symmetric(vertical: 4))
+        else
+          RiderVehicleList(
+            vehicles: [
+              for (final v in RiderCatalogService.instance.vehicles)
+                if (_estimates.containsKey(v.id)) v,
+            ],
+            selectedVehicle: _vehicle,
+            estimates: _estimates,
+            onChanged: _onVehicleTap,
+          ),
+        if (!pinned) ...[const SizedBox(height: 8), _vehicleContinueButton()],
+      ],
+    );
+  }
 
-        // Header
-        Row(
-          children: [
-            GestureDetector(
-              onTap: () => setState(() => _confirming = false),
+  Widget _vehicleContinueButton() {
+    final l = AppLocalizations.of(context)!;
+    final sameSpot = !_loading && _fare != null && _fare! <= 0;
+    final ready = !_loading &&
+        _fare != null &&
+        _fare! > 0 &&
+        _estimates.containsKey(_vehicle);
+    return SizedBox(
+      height: 56,
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: ready ? () => _go(vehiclePicked: true) : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.black,
+          disabledBackgroundColor: Colors.grey.shade300,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          elevation: 0,
+        ),
+        child: Text(
+          ready
+              ? '${l.continueLabel} · ${_vehicleName()} · ${CurrencyUtils.formatSyp(_fare)}'
+              : sameSpot
+                  ? l.sameSpotNotice
+                  : l.continueLabel,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Moves between the three steps and starts each one at its top.
+  void _go({bool? confirming, bool? vehiclePicked}) {
+    setState(() {
+      if (confirming != null) _confirming = confirming;
+      if (vehiclePicked != null) _vehiclePicked = vehiclePicked;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = widget.scrollController;
+      if (c != null && c.hasClients) c.jumpTo(0);
+      _resizeSheet();
+    });
+  }
+
+  /// Search stays compact; choosing a car and confirming use most of the screen.
+  void _resizeSheet() {
+    final sc = widget.sheetController;
+    if (sc == null || !sc.isAttached) return;
+    sc.animateTo(
+      _confirming ? 0.88 : 0.34,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  String _vehicleName() {
+    final l = AppLocalizations.of(context)!;
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    for (final v in RiderCatalogService.instance.vehicles) {
+      if (v.id == _vehicle) {
+        return v.displayLabel(
+          isAr,
+          car: l.car,
+          van: l.van,
+          taxi: l.taxi,
+          accessible: l.accessibleRide,
+          moto: l.vehicleMoto,
+        );
+      }
+    }
+    return vehicleLabel(
+      _vehicle,
+      car: l.car,
+      van: l.van,
+      taxi: l.taxi,
+      accessible: l.accessibleRide,
+      moto: l.vehicleMoto,
+    );
+  }
+
+  Widget _stepHeader(String title, VoidCallback onBack) => Row(
+    children: [
+      GestureDetector(
+        onTap: onBack,
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade100,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Directionality.of(context) == TextDirection.rtl
+                ? Icons.arrow_forward_rounded
+                : Icons.arrow_back_rounded,
+            size: 18,
+          ),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          title,
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+        ),
+      ),
+    ],
+  );
+
+  /// Pickup → destination with a connecting line.
+  Widget _routeSummary({bool compact = false}) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: compact ? 10 : 14,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        children: [
+          _locationRow(
+            Icons.radio_button_checked,
+            Colors.green,
+            _pickupLabel(context),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 7),
               child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Directionality.of(context) == TextDirection.rtl
-                      ? Icons.arrow_forward_rounded
-                      : Icons.arrow_back_rounded,
-                  size: 18,
-                ),
+                width: 2,
+                height: compact ? 10 : 16,
+                color: Colors.grey.shade300,
               ),
             ),
-            const SizedBox(width: 12),
-            Text(
-              AppLocalizations.of(context)!.confirmRide,
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+          ),
+          _locationRow(
+            Icons.location_on_rounded,
+            Colors.red,
+            _destination ?? '',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _section(String title, Widget child) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.grey.shade50,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: Colors.grey.shade200),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: Colors.grey[800],
+                ),
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        child,
+      ],
+    ),
+  );
 
-        const SizedBox(height: 16),
+  Widget _stat(IconData icon, String label, String value) => Expanded(
+    child: Column(
+      children: [
+        Icon(icon, size: 18, color: Colors.grey.shade600),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+        ),
+      ],
+    ),
+  );
 
-        // Route
+  // ─── Step 3: confirm ────────────────────────────────────────────────────
+  Widget _buildConfirm() {
+    final l = AppLocalizations.of(context)!;
+    final eta = (_estimates[_vehicle]?['etaMinutes'] as num?)?.round();
+    final hasDiscount =
+        _originalFare != null &&
+        _discountAmount != null &&
+        _discountAmount! > 0;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _handle(),
+        const SizedBox(height: 14),
+        _stepHeader(l.confirmRide, () => _go(vehiclePicked: false)),
+        const SizedBox(height: 14),
+
+        // Trip card: the chosen car, the route and the price in one place.
         Container(
-          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(14),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: Colors.grey.shade200),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(.06),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Column(
             children: [
-              _locationRow(
-                Icons.radio_button_checked,
-                Colors.green,
-                _pickupLabel(context),
-              ),
               Padding(
-                padding: const EdgeInsets.only(left: 9),
-                child: Container(
-                  width: 2,
-                  height: 18,
-                  color: Colors.grey.shade300,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Row(
+                  children: [
+                    VehicleIllustration(vehicleId: _vehicle, width: 112),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _vehicleName(),
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.person_outline_rounded,
+                                size: 16,
+                                color: Colors.grey.shade700,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                '${RiderVehicleList.seatsFor(_vehicle)}',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey.shade700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            RiderVehicleList.descriptionFor(_vehicle, l),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              _locationRow(
-                Icons.location_on_rounded,
-                Colors.red,
-                _destination ?? '',
+              Divider(height: 1, color: Colors.grey.shade200),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: _routeSummary(compact: true),
+              ),
+              Divider(height: 1, color: Colors.grey.shade200),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    _stat(
+                      Icons.straighten_rounded,
+                      l.tripDistanceLabel,
+                      _distKm != null
+                          ? l.distanceKmUnit(_distKm!.toStringAsFixed(1))
+                          : '--',
+                    ),
+                    _stat(
+                      Icons.schedule_rounded,
+                      l.tripDurationLabel,
+                      eta != null ? l.tripMinutes(eta) : '--',
+                    ),
+                  ],
+                ),
+              ),
+              // Price strip
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF111111),
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(20),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l.estimatedPrice,
+                            style: const TextStyle(
+                              color: Colors.white60,
+                              fontSize: 12,
+                            ),
+                          ),
+                          if (_promoCode != null && (_discountAmount ?? 0) > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                l.discountPromo(
+                                  _promoCode!,
+                                  CurrencyUtils.formatSyp(_discountAmount),
+                                ),
+                                style: const TextStyle(
+                                  color: Color(0xFF4ade80),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          if (_surgeMultiplier > 1.01)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: SurgeBadge(
+                                multiplier: _surgeMultiplier,
+                                level: _surgeLevel,
+                                zoneLabel: _surgeLabel,
+                                dark: true,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (hasDiscount)
+                          Text(
+                            CurrencyUtils.formatSyp(_originalFare),
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 14,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        Text(
+                          CurrencyUtils.formatSyp(_fare),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
 
         const SizedBox(height: 14),
-
-        // Price Card
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0f0f1a), Color(0xFF1e1e3a)],
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'السعر التقديري',
-                style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 12,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 4),
-              if (_originalFare != null &&
-                  _discountAmount != null &&
-                  _discountAmount! > 0) ...[
-                Text(
-                  CurrencyUtils.formatSyp(_originalFare),
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 16,
-                    decoration: TextDecoration.lineThrough,
-                  ),
-                ),
-                const SizedBox(height: 2),
-              ],
-              Text(
-                CurrencyUtils.formatSyp(_fare),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 42,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              if (_promoCode != null && (_discountAmount ?? 0) > 0) ...[
-                const SizedBox(height: 8),
-                Text(
-                  AppLocalizations.of(context)!.discountPromo(
-                    _promoCode!,
-                    CurrencyUtils.formatSyp(_discountAmount),
-                  ),
-                  style: const TextStyle(
-                    color: Color(0xFF4ade80),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              if (_surgeMultiplier > 1.01) ...[
-                const SizedBox(height: 10),
-                SurgeBadge(
-                  multiplier: _surgeMultiplier,
-                  level: _surgeLevel,
-                  zoneLabel: _surgeLabel,
-                  dark: true,
-                ),
-              ],
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [
-                  _chip(
-                    Icons.straighten_rounded,
-                    _distKm != null
-                        ? AppLocalizations.of(context)!.distanceKmUnit(
-                            _distKm!.toStringAsFixed(1),
-                          )
-                        : '--',
-                    Colors.blue,
-                  ),
-                  _chip(
-                    Icons.directions_car_rounded,
-                    vehicleLabel(
-                      _vehicle,
-                      car: AppLocalizations.of(context)!.car,
-                      van: AppLocalizations.of(context)!.van,
-                      taxi: AppLocalizations.of(context)!.taxi,
-                      accessible: AppLocalizations.of(context)!.accessibleRide,
-                      moto: AppLocalizations.of(context)!.vehicleMoto,
-                    ),
-                    Colors.purple,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 16),
-        A11yButton(
-          label: AppLocalizations.of(context)!.accessibleRide,
-          child: FilterChip(
-            selected: _accessibilityRequired,
-            avatar: Icon(
-              Icons.accessible_rounded,
-              size: 18,
-              color: _accessibilityRequired ? null : Colors.grey.shade700,
-            ),
-            label: Text(AppLocalizations.of(context)!.accessibleRide),
-            onSelected: (v) {
-              setState(() => _accessibilityRequired = v);
-              if (_destLat != null && _destLng != null) {
-                _fetchFareEstimate(_destLat!, _destLng!);
-              }
-            },
-          ),
-        ),
-
-        const SizedBox(height: 16),
 
         if (_debt > 0) ...[
           Container(
@@ -799,13 +1129,19 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
             ),
             child: Row(
               children: [
-                Icon(Icons.info_outline, color: Colors.orange.shade800, size: 20),
+                Icon(
+                  Icons.info_outline,
+                  color: Colors.orange.shade800,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    AppLocalizations.of(context)!
-                        .debtAddedToFareNote(CurrencyUtils.formatSyp(_debt)),
-                    style: TextStyle(color: Colors.orange.shade900, fontSize: 13),
+                    l.debtAddedToFareNote(CurrencyUtils.formatSyp(_debt)),
+                    style: TextStyle(
+                      color: Colors.orange.shade900,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],
@@ -814,190 +1150,216 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
           const SizedBox(height: 12),
         ],
 
-        A11yHeader(
-          label: AppLocalizations.of(context)!.paymentMethodLabel,
-          child: Text(
-            AppLocalizations.of(context)!.paymentMethodLabel,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: Colors.grey[800],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _payOption(
-                Icons.money_rounded,
-                AppLocalizations.of(context)!.cashPayment,
-                'cash',
-                Colors.green,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _payOption(
-                Icons.phone_android_rounded,
-                AppLocalizations.of(context)!.shamCashPayment,
-                'sham_cash',
-                Colors.blue,
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-        A11yHeader(
-          label: AppLocalizations.of(context)!.multiStopTitle,
-          child: Row(
+        _section(
+          l.paymentMethodLabel,
+          Row(
             children: [
               Expanded(
-                child: Text(
-                  AppLocalizations.of(context)!.multiStopTitle,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey[800],
-                  ),
+                child: _payOption(
+                  Icons.money_rounded,
+                  l.cashPayment,
+                  'cash',
+                  Colors.green,
                 ),
               ),
-              TextButton.icon(
-                onPressed: _loading ? null : _addStop,
-                icon: const Icon(Icons.add_location_alt_outlined, size: 18),
-                label: Text(AppLocalizations.of(context)!.addStop),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _payOption(
+                  Icons.phone_android_rounded,
+                  l.shamCashPayment,
+                  'sham_cash',
+                  Colors.blue,
+                ),
               ),
             ],
           ),
         ),
-        if (_stops.isNotEmpty)
-          ..._stops.asMap().entries.map((e) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    const Icon(Icons.place_outlined, size: 16, color: Colors.orange),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        e.value['address']?.toString() ??
-                            AppLocalizations.of(context)!
-                                .multiStopNumber(e.key + 1),
-                        style: const TextStyle(fontSize: 13),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _loading
-                          ? null
-                          : () {
-                              setState(() => _stops.removeAt(e.key));
-                              if (_destLat != null && _destLng != null) {
-                                _fetchFareEstimate(_destLat!, _destLng!);
-                              }
-                            },
-                      icon: const Icon(Icons.close, size: 18),
-                      tooltip: AppLocalizations.of(context)!.removeStop,
-                    ),
-                  ],
-                ),
-              )),
 
         const SizedBox(height: 12),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(AppLocalizations.of(context)!.splitFareTitle),
-          subtitle: Text(AppLocalizations.of(context)!.splitFareHint),
-          value: _splitFareEnabled,
-          onChanged: _loading
-              ? null
-              : (v) => setState(() {
-                  _splitFareEnabled = v;
-                  if (v) _paymentMethod = 'sham_cash';
-                }),
-        ),
-        if (_splitFareEnabled) ...[
-          Semantics(
-            label: AppLocalizations.of(context)!.splitFarePhone,
-            textField: true,
-            child: TextField(
-              controller: _splitPhoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)!.splitFarePhone,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(AppLocalizations.of(context)!.splitFarePercent),
-          Slider(
-            value: _splitPercent.toDouble(),
-            min: 10,
-            max: 90,
-            divisions: 8,
-            label: '$_splitPercent%',
-            onChanged: _loading
-                ? null
-                : (v) => setState(() => _splitPercent = v.round()),
-          ),
-        ],
 
-        const SizedBox(height: 16),
-
-        // ─── زر التأكيد ─────────────────────────────────
-        A11yButton(
-          label: AppLocalizations.of(context)!.confirmRide,
-          child: SizedBox(
-          width: double.infinity,
-          height: 56,
-          child: ElevatedButton(
-            onPressed: _loading ? null : _confirmRide,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.black,
-              disabledBackgroundColor: Colors.grey.shade300,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              elevation: 0,
-            ),
-            child: _loading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2.5,
-                    ),
-                  )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+        _section(
+          l.multiStopTitle,
+          Column(
+            children: [
+              for (final e in _stops.asMap().entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
                     children: [
                       const Icon(
-                        Icons.check_circle_outline_rounded,
-                        color: Colors.white,
-                        size: 20,
+                        Icons.place_outlined,
+                        size: 16,
+                        color: Colors.orange,
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        AppLocalizations.of(context)!.confirmRide,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 17,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          e.value['address']?.toString() ??
+                              l.multiStopNumber(e.key + 1),
+                          style: const TextStyle(fontSize: 13),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                      ),
+                      IconButton(
+                        onPressed: _loading
+                            ? null
+                            : () {
+                                setState(() => _stops.removeAt(e.key));
+                                if (_destLat != null && _destLng != null) {
+                                  _fetchFareEstimate(_destLat!, _destLng!);
+                                }
+                              },
+                        icon: const Icon(Icons.close, size: 18),
+                        tooltip: l.removeStop,
                       ),
                     ],
                   ),
+                ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _loading ? null : _addStop,
+                  icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                  label: Text(l.addStop),
+                ),
+              ),
+            ],
           ),
         ),
+
+        const SizedBox(height: 12),
+
+        _section(
+          l.splitFareTitle,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(
+                  l.splitFareHint,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                value: _splitFareEnabled,
+                onChanged: _loading
+                    ? null
+                    : (v) => setState(() {
+                        _splitFareEnabled = v;
+                        if (v) _paymentMethod = 'sham_cash';
+                      }),
+              ),
+              if (_splitFareEnabled) ...[
+                Semantics(
+                  label: l.splitFarePhone,
+                  textField: true,
+                  child: TextField(
+                    controller: _splitPhoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: l.splitFarePhone,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(l.splitFarePercent),
+                Slider(
+                  value: _splitPercent.toDouble(),
+                  min: 10,
+                  max: 90,
+                  divisions: 8,
+                  label: '$_splitPercent%',
+                  onChanged: _loading
+                      ? null
+                      : (v) => setState(() => _splitPercent = v.round()),
+                ),
+              ],
+            ],
+          ),
         ),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
+
+        A11yButton(
+          label: l.accessibleRide,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilterChip(
+              selected: _accessibilityRequired,
+              avatar: Icon(
+                Icons.accessible_rounded,
+                size: 18,
+                color: _accessibilityRequired ? null : Colors.grey.shade700,
+              ),
+              label: Text(l.accessibleRide),
+              onSelected: (v) {
+                setState(() => _accessibilityRequired = v);
+                if (_destLat != null && _destLng != null) {
+                  _fetchFareEstimate(_destLat!, _destLng!);
+                }
+              },
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        A11yButton(
+          label: l.confirmRide,
+          child: SizedBox(
+            height: 56,
+            child: ElevatedButton(
+              onPressed: _loading ? null : _confirmRide,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.black,
+                disabledBackgroundColor: Colors.grey.shade300,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                elevation: 0,
+              ),
+              child: _loading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          l.confirmRide,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 17,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 4),
 
         TextButton(
-          onPressed: () => setState(() => _confirming = false),
+          onPressed: () => _go(confirming: false, vehiclePicked: false),
           child: Text(
-            'تغيير الوجهة',
+            l.changeDestinationLabel,
             style: TextStyle(color: Colors.grey[500]),
           ),
         ),
@@ -1063,29 +1425,6 @@ class _RiderRequestSheetState extends State<RiderRequestSheet> {
         ),
       ),
     ],
-  );
-
-  Widget _chip(IconData icon, String text, Color color) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: color.withOpacity(.15),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: color, size: 12),
-        const SizedBox(width: 5),
-        Text(
-          text,
-          style: TextStyle(
-            color: color,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    ),
   );
 
   Widget _suggTile(

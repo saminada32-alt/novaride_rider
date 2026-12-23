@@ -1068,7 +1068,7 @@ class _ScheduleRideScreenState extends State<ScheduleRideScreen>
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF1a1a2e), Color(0xFF16213e)],
+                    colors: [Color(0xFF111111), Color(0xFF2B2B2B)],
                   ),
                   borderRadius: BorderRadius.circular(20),
                 ),

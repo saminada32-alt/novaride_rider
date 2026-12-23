@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 
@@ -64,7 +65,7 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Colors.green))
+          ? const SkeletonList()
           : _error != null
           ? Center(
               child: Padding(

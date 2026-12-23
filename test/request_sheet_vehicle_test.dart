@@ -4,19 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:novaride_rider/features/auth/providers/auth_provider.dart';
 import 'package:novaride_rider/features/rider/home/rider_request_sheet.dart';
-import 'package:novaride_rider/features/rider/home/widgets/rider_vehicle_chips.dart';
+import 'package:novaride_rider/features/rider/home/widgets/rider_vehicle_list.dart';
 import 'package:novaride_rider/features/rider/promotions/promo_provider.dart';
 import 'package:novaride_rider/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  testWidgets('a vehicle picked inside the sheet is the one the sheet uses',
+  testWidgets('no vehicle picker is shown before a destination is chosen',
       (tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
       (call) async => null,
     );
-    var homeVehicle = 'car';
+    const homeVehicle = 'car';
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -37,7 +37,7 @@ void main() {
                   builder: (_) => RiderRequestSheet(
                     currentLocation: const LatLng(33.5138, 36.2765),
                     selectedVehicle: homeVehicle,
-                    onVehicleChanged: (v) => homeVehicle = v,
+                    onVehicleChanged: (_) {},
                     onRideCreated: (_) {},
                   ),
                 ),
@@ -51,17 +51,15 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    String selected() => tester
-        .widget<RiderVehicleChips>(find.byType(RiderVehicleChips))
-        .selectedVehicle;
-    expect(selected(), 'car');
+    // Cars are offered only once there is a route and a price for each.
+    expect(find.byType(RiderVehicleList), findsNothing);
+  });
 
-    tester
-        .widget<RiderVehicleChips>(find.byType(RiderVehicleChips))
-        .onChanged('van');
-    await tester.pumpAndSettle();
-
-    expect(homeVehicle, 'van');
-    expect(selected(), 'van');
+  test('seat counts shown per vehicle type', () {
+    expect(RiderVehicleList.seatsFor('van'), 8);
+    expect(RiderVehicleList.seatsFor('suv'), 6);
+    expect(RiderVehicleList.seatsFor('microbus'), 12);
+    expect(RiderVehicleList.seatsFor('motorcycle'), 1);
+    expect(RiderVehicleList.seatsFor('car'), 4);
   });
 }

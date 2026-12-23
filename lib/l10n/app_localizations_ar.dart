@@ -2199,4 +2199,111 @@ class AppLocalizationsAr extends AppLocalizations {
   String debtAddedToFareNote(String amount) {
     return 'سيُضاف $amount إلى أجرة هذه الرحلة، وهو رسم إلغاء سابق لم يُسدَّد.';
   }
+
+  @override
+  String get vehicleCarDesc => 'مشاوير يومية بأسعار معقولة';
+
+  @override
+  String get vehicleTaxiDesc => 'تكسي مرخّص برحلة موثوقة';
+
+  @override
+  String get vehicleMotoDesc => 'الأسرع بالزحمة وبأقل سعر · راكب واحد';
+
+  @override
+  String get vehicleVanDesc => 'مشاوير بأسعار معقولة لمجموعات تصل إلى 8';
+
+  @override
+  String tripMinutes(int n) {
+    return '$n دقيقة';
+  }
+
+  @override
+  String get vehicleSuvDesc => 'مساحة أكبر وراحة أكتر للعائلة والأغراض';
+
+  @override
+  String get vehicleVipDesc => 'سيارات فخمة وسائقون بأعلى تقييم';
+
+  @override
+  String get vehicleWomenDesc => 'رحلات مع سائقات نساء';
+
+  @override
+  String get vehicleMicrobusDesc => 'للمجموعات الكبيرة، حتى 12 راكب';
+
+  @override
+  String get vehicleAirportDesc => 'من وإلى المطار، سائق يستقبلك ويساعدك بالأغراض';
+
+  @override
+  String get chooseYourRide => 'اختر سيارتك';
+
+  @override
+  String get tripSummary => 'ملخص الرحلة';
+
+  @override
+  String get tripDurationLabel => 'المدة';
+
+  @override
+  String get tripDistanceLabel => 'المسافة';
+
+  @override
+  String get changeDestinationLabel => 'تغيير الوجهة';
+
+  @override
+  String rideDriverArrivesAt(String time) {
+    return 'يصلك السائق الساعة $time';
+  }
+
+  @override
+  String rideYouArriveAt(String time) {
+    return 'تصل وجهتك الساعة $time';
+  }
+
+  @override
+  String get rideSearchingHint => 'منطلب لك أقرب سائق، لحظات';
+
+  @override
+  String get quickAddHome => 'أضف عنوان البيت';
+
+  @override
+  String get quickAddWork => 'أضف عنوان العمل';
+
+  @override
+  String get quickSetHomeTitle => 'عنوان البيت';
+
+  @override
+  String get quickSetWorkTitle => 'عنوان العمل';
+
+  @override
+  String get quickPlaceSaved => 'تم حفظ العنوان';
+
+  @override
+  String get quickPlaceSaveFailed => 'تعذّر حفظ العنوان، جرّب مرة ثانية';
+
+  @override
+  String get promoActive => 'مفعّل';
+
+  @override
+  String promoBannerOff(String percent) {
+    return 'خصم $percent%';
+  }
+
+  @override
+  String promoBannerCode(String code) {
+    return 'الرمز $code';
+  }
+
+  @override
+  String get loading => 'جارٍ التحميل';
+
+  @override
+  String etaMinutesRange(int min, int max) {
+    return '⁦$min - $max⁩ دقيقة';
+  }
+
+  @override
+  String priceFrom(String price) {
+    return 'من $price';
+  }
+
+  @override
+  String get sameSpotNotice => 'نقطة الانطلاق والوصول نفس المكان';
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/services/current_location_service.dart';
 import '../../../core/utils/currency_utils.dart';
 import '../../../core/widgets/a11y.dart';
+import '../home/widgets/vehicle_illustration.dart';
 import '../../../l10n/app_localizations.dart';
 import '../services/rider_service.dart';
 
@@ -23,7 +24,8 @@ class _WaterTankerOrderScreenState extends State<WaterTankerOrderScreen> {
   double? _total;
   String? _zoneLabel;
 
-  String get eta => '${20 + barrels * 3} - ${30 + barrels * 4} min';
+  String etaText(AppLocalizations l) =>
+      l.etaMinutesRange(20 + barrels * 3, 30 + barrels * 4);
 
   bool get _valid => waterType != null && location.isNotEmpty && _total != null;
 
@@ -83,7 +85,7 @@ class _WaterTankerOrderScreenState extends State<WaterTankerOrderScreen> {
           icon: const Icon(Icons.check_circle, color: Colors.green, size: 48),
           title: Text(l.orderPlacedTitle),
           content: Text(
-            '${l.orderPlacedBody(result!['id'].toString())}\n${l.orderEta(eta)}',
+            '${l.orderPlacedBody(result!['id'].toString())}\n${l.orderEta(etaText(l))}',
           ),
           actions: [
             TextButton(
@@ -148,6 +150,16 @@ class _WaterTankerOrderScreenState extends State<WaterTankerOrderScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Picture of the vehicle that does this job.
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: const VehicleIllustration(
+                  vehicleId: 'water_tanker',
+                  width: 270,
+                ),
+              ),
+            ),
             // Barrels
             _card(
               child: Column(
@@ -311,7 +323,7 @@ class _WaterTankerOrderScreenState extends State<WaterTankerOrderScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        eta,
+                        etaText(l),
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,

@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/utils/api_error_messages.dart';
@@ -152,7 +153,7 @@ class _RideChatScreenState extends State<RideChatScreen> {
         children: [
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const SkeletonList(count: 5, rowHeight: 58, leading: false)
                 : _messages.isEmpty
                     ? Center(
                         child: Text(

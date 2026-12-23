@@ -1,3 +1,5 @@
+import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 
@@ -259,7 +261,7 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
         elevation: 0.5,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Colors.green))
+          ? const SkeletonList(rowHeight: 96)
           : RefreshIndicator(
               color: Colors.green,
               onRefresh: _load,
@@ -275,86 +277,14 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
     );
   }
 
-  Widget _emptyState(AppLocalizations l) => ListView(
-    children: [
-      SizedBox(height: MediaQuery.of(context).size.height * 0.15),
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 200,
-                height: 200,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/images/no_trips.png',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                l.noUpcomingTrips,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 32),
-              GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ScheduleRideScreen()),
-                ),
-                child: Container(
-                  height: 55,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: LinearGradient(
-                      colors: [
-                        const Color(0xff16a34a),
-                        const Color(0xff16a34a).withOpacity(.7),
-                      ],
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    l.bookNow,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ],
+  Widget _emptyState(AppLocalizations l) => EmptyState(
+    icon: Icons.event_available_rounded,
+    title: l.noUpcomingTrips,
+    actionLabel: l.bookNow,
+    onAction: () => Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ScheduleRideScreen()),
+    ),
   );
 
   Widget _rideCard(RideModel ride, AppLocalizations l) {
@@ -364,13 +294,13 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
         color = Colors.blue;
         break;
       case RideStatus.trip_started:
-        color = Colors.purple;
+        color = Colors.black87;
         break;
       case RideStatus.driver_arrived:
         color = Colors.teal;
         break;
       case RideStatus.scheduled:
-        color = Colors.indigo;
+        color = Colors.blueGrey;
         break;
       default:
         color = Colors.orange;
@@ -578,13 +508,13 @@ class _TripDetailsSheet extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.indigo.withOpacity(.1),
+                    color: Colors.blueGrey.withOpacity(.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     statusLabel,
                     style: const TextStyle(
-                      color: Colors.indigo,
+                      color: Colors.blueGrey,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),

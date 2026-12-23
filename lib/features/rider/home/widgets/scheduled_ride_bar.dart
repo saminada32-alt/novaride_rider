@@ -34,12 +34,12 @@ class ScheduledRideBar extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.indigo.shade50,
+                  color: Colors.grey.shade100,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   Icons.schedule_rounded,
-                  color: Colors.indigo.shade700,
+                  color: Colors.black87,
                   size: 22,
                 ),
               ),

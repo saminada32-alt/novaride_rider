@@ -2199,4 +2199,111 @@ class AppLocalizationsEn extends AppLocalizations {
   String debtAddedToFareNote(String amount) {
     return '$amount from an unpaid cancellation fee will be added to this ride\'s fare.';
   }
+
+  @override
+  String get vehicleCarDesc => 'Everyday rides at fair prices';
+
+  @override
+  String get vehicleTaxiDesc => 'Licensed taxi, dependable ride';
+
+  @override
+  String get vehicleMotoDesc => 'Fastest through traffic, lowest price · 1 rider';
+
+  @override
+  String get vehicleVanDesc => 'Fair-priced rides for groups up to 8';
+
+  @override
+  String tripMinutes(int n) {
+    return '$n min';
+  }
+
+  @override
+  String get vehicleSuvDesc => 'More room and comfort for family and luggage';
+
+  @override
+  String get vehicleVipDesc => 'Premium cars with top-rated drivers';
+
+  @override
+  String get vehicleWomenDesc => 'Rides with women drivers';
+
+  @override
+  String get vehicleMicrobusDesc => 'For big groups, up to 12 riders';
+
+  @override
+  String get vehicleAirportDesc => 'To and from the airport, a driver who greets you and helps with bags';
+
+  @override
+  String get chooseYourRide => 'Choose your ride';
+
+  @override
+  String get tripSummary => 'Trip summary';
+
+  @override
+  String get tripDurationLabel => 'Duration';
+
+  @override
+  String get tripDistanceLabel => 'Distance';
+
+  @override
+  String get changeDestinationLabel => 'Change destination';
+
+  @override
+  String rideDriverArrivesAt(String time) {
+    return 'Driver arrives at $time';
+  }
+
+  @override
+  String rideYouArriveAt(String time) {
+    return 'You arrive at $time';
+  }
+
+  @override
+  String get rideSearchingHint => 'Finding the closest driver, one moment';
+
+  @override
+  String get quickAddHome => 'Add home';
+
+  @override
+  String get quickAddWork => 'Add work';
+
+  @override
+  String get quickSetHomeTitle => 'Home address';
+
+  @override
+  String get quickSetWorkTitle => 'Work address';
+
+  @override
+  String get quickPlaceSaved => 'Address saved';
+
+  @override
+  String get quickPlaceSaveFailed => 'Could not save the address, try again';
+
+  @override
+  String get promoActive => 'Active';
+
+  @override
+  String promoBannerOff(String percent) {
+    return '$percent% off';
+  }
+
+  @override
+  String promoBannerCode(String code) {
+    return 'Code $code';
+  }
+
+  @override
+  String get loading => 'Loading';
+
+  @override
+  String etaMinutesRange(int min, int max) {
+    return '$min - $max min';
+  }
+
+  @override
+  String priceFrom(String price) {
+    return 'From $price';
+  }
+
+  @override
+  String get sameSpotNotice => 'Pickup and drop-off are the same place';
 }

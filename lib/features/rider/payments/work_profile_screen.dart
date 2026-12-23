@@ -98,7 +98,7 @@ class _WorkProfileScreenState extends State<WorkProfileScreen> {
               onPressed: _saving ? null : _save,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
-                backgroundColor: const Color(0xff16a34a),
+                backgroundColor: const Color(0xFF111111),
               ),
               child: _saving
                   ? const SizedBox(

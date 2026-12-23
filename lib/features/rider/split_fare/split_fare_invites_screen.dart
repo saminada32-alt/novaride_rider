@@ -1,3 +1,5 @@
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utils/api_error_messages.dart';
 import '../../../core/utils/currency_utils.dart';
@@ -92,9 +94,12 @@ class _SplitFareInvitesScreenState extends State<SplitFareInvitesScreen> {
           centerTitle: true,
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator(color: Colors.green))
+            ? const SkeletonList()
             : _invites.isEmpty
-                ? Center(child: Text(t.splitFareInvitesEmpty))
+                ? EmptyState(
+                    icon: Icons.group_outlined,
+                    title: t.splitFareInvitesEmpty,
+                  )
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView.separated(
@@ -166,7 +171,7 @@ class _SplitFareInvitesScreenState extends State<SplitFareInvitesScreen> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () => _accept(token),
-                      style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF111111)),
                       child: Text(t.splitFareAccept),
                     ),
                   ),

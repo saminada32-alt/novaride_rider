@@ -4354,6 +4354,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{amount} from an unpaid cancellation fee will be added to this ride\'s fare.'**
   String debtAddedToFareNote(String amount);
+
+  /// No description provided for @vehicleCarDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday rides at fair prices'**
+  String get vehicleCarDesc;
+
+  /// No description provided for @vehicleTaxiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Licensed taxi, dependable ride'**
+  String get vehicleTaxiDesc;
+
+  /// No description provided for @vehicleMotoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fastest through traffic, lowest price · 1 rider'**
+  String get vehicleMotoDesc;
+
+  /// No description provided for @vehicleVanDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair-priced rides for groups up to 8'**
+  String get vehicleVanDesc;
+
+  /// No description provided for @tripMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min'**
+  String tripMinutes(int n);
+
+  /// No description provided for @vehicleSuvDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'More room and comfort for family and luggage'**
+  String get vehicleSuvDesc;
+
+  /// No description provided for @vehicleVipDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Premium cars with top-rated drivers'**
+  String get vehicleVipDesc;
+
+  /// No description provided for @vehicleWomenDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Rides with women drivers'**
+  String get vehicleWomenDesc;
+
+  /// No description provided for @vehicleMicrobusDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For big groups, up to 12 riders'**
+  String get vehicleMicrobusDesc;
+
+  /// No description provided for @vehicleAirportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'To and from the airport, a driver who greets you and helps with bags'**
+  String get vehicleAirportDesc;
+
+  /// No description provided for @chooseYourRide.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your ride'**
+  String get chooseYourRide;
+
+  /// No description provided for @tripSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip summary'**
+  String get tripSummary;
+
+  /// No description provided for @tripDurationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get tripDurationLabel;
+
+  /// No description provided for @tripDistanceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get tripDistanceLabel;
+
+  /// No description provided for @changeDestinationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Change destination'**
+  String get changeDestinationLabel;
+
+  /// No description provided for @rideDriverArrivesAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver arrives at {time}'**
+  String rideDriverArrivesAt(String time);
+
+  /// No description provided for @rideYouArriveAt.
+  ///
+  /// In en, this message translates to:
+  /// **'You arrive at {time}'**
+  String rideYouArriveAt(String time);
+
+  /// No description provided for @rideSearchingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding the closest driver, one moment'**
+  String get rideSearchingHint;
+
+  /// No description provided for @quickAddHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Add home'**
+  String get quickAddHome;
+
+  /// No description provided for @quickAddWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Add work'**
+  String get quickAddWork;
+
+  /// No description provided for @quickSetHomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Home address'**
+  String get quickSetHomeTitle;
+
+  /// No description provided for @quickSetWorkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Work address'**
+  String get quickSetWorkTitle;
+
+  /// No description provided for @quickPlaceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Address saved'**
+  String get quickPlaceSaved;
+
+  /// No description provided for @quickPlaceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the address, try again'**
+  String get quickPlaceSaveFailed;
+
+  /// No description provided for @promoActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get promoActive;
+
+  /// No description provided for @promoBannerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% off'**
+  String promoBannerOff(String percent);
+
+  /// No description provided for @promoBannerCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code {code}'**
+  String promoBannerCode(String code);
+
+  /// No description provided for @loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get loading;
+
+  /// No description provided for @etaMinutesRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{min} - {max} min'**
+  String etaMinutesRange(int min, int max);
+
+  /// No description provided for @priceFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {price}'**
+  String priceFrom(String price);
+
+  /// No description provided for @sameSpotNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup and drop-off are the same place'**
+  String get sameSpotNotice;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -1,7 +1,8 @@
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import '../../../core/services/notification_inbox_service.dart';
 import '../../../core/widgets/a11y.dart';
-import '../../../core/widgets/empty_illustration.dart';
 import '../../../l10n/app_localizations.dart';
 import '../account/familyprofile/familyprofile_screen.dart';
 import '../chat/ride_chat_screen.dart';
@@ -104,11 +105,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Colors.green))
+          ? const SkeletonList(rowHeight: 78)
           : items.isEmpty
-              ? EmptyIllustration(
-                  imageAsset: 'assets/images/Push notifications-bro.png',
-                  message: local.notificationsEmpty,
+              ? EmptyState(
+                  icon: Icons.notifications_none_rounded,
+                  title: local.notificationsEmpty,
                 )
               : RefreshIndicator(
                   onRefresh: _refresh,

@@ -1,3 +1,5 @@
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import '../../../core/services/saved_places_service.dart';
@@ -132,9 +134,12 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
           ),
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonList(rowHeight: 68)
             : _places.isEmpty
-            ? Center(child: Text(l.noSavedPlaces))
+            ? EmptyState(
+                icon: Icons.bookmark_border_rounded,
+                title: l.noSavedPlaces,
+              )
             : ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: _places.length,

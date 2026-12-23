@@ -1,3 +1,4 @@
+import '../../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -114,7 +115,7 @@ class _SafetyScreenState extends State<SafetyScreen> {
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Colors.green))
+          ? const SkeletonPage()
           : SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -186,7 +187,7 @@ class _SafetyScreenState extends State<SafetyScreen> {
                     onPressed: _saving ? null : _save,
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size.fromHeight(50),
-                      backgroundColor: Colors.green.shade700,
+                      backgroundColor: const Color(0xFF111111),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),

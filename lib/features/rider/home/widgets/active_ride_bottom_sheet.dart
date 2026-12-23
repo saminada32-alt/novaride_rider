@@ -101,9 +101,11 @@ class RiderActiveRideBottomSheet extends StatelessWidget {
         ? ''
         : '${driver['firstName'] ?? ''} ${driver['lastName'] ?? ''}'.trim();
     final rating = driver?['rating']?.toString() ?? '—';
-    final pickup = ride.pickupAddress ??
+    final pickup =
+        ride.pickupAddress ??
         '${ride.pickupLat.toStringAsFixed(4)}, ${ride.pickupLng.toStringAsFixed(4)}';
-    final dropoff = ride.dropoffAddress ??
+    final dropoff =
+        ride.dropoffAddress ??
         '${ride.dropoffLat.toStringAsFixed(4)}, ${ride.dropoffLng.toStringAsFixed(4)}';
     final waypointLabels = ride.waypoints
         .map(
@@ -112,9 +114,6 @@ class RiderActiveRideBottomSheet extends StatelessWidget {
               '${w.lat.toStringAsFixed(4)}, ${w.lng.toStringAsFixed(4)}',
         )
         .toList();
-    final etaHeadline =
-        RiderActiveRideUi.etaHeroText(ride, t, liveEtaMinutes: liveEtaMinutes);
-    final instruction = RiderActiveRideUi.instructionText(ride, t);
     final vehicleDesc = RiderActiveRideUi.vehicleSubtitle(ride.vehicle);
     final plate = RiderActiveRideUi.plateText(ride.vehicle);
     final showDriver = ride.hasDriver && ride.status != RideStatus.searching;
@@ -136,13 +135,11 @@ class RiderActiveRideBottomSheet extends StatelessWidget {
         padding: EdgeInsets.zero,
         children: [
           RiderActiveRideUi.sheetHandle(),
-          RiderActiveRideUi.etaHeadline(
-            etaHeadline,
-            loading: ride.status == RideStatus.searching,
-          ),
-          RiderActiveRideUi.tripInstructionCard(
+          RiderActiveRideUi.statusHero(
+            context: context,
+            ride: ride,
             t: t,
-            instruction: instruction,
+            liveEtaMinutes: liveEtaMinutes,
             onMore: () => _showMoreMenu(context),
           ),
           if (showDriver)
@@ -154,9 +151,10 @@ class RiderActiveRideBottomSheet extends StatelessWidget {
               vehicleDesc: vehicleDesc,
               driver: driver,
               vehicle: ride.vehicle,
+              rideVehicleType: ride.vehicleType,
               onMessage: onMessage,
+
               onCall: onCall,
-              onMore: () => _showMoreMenu(context),
             ),
           if (ride.hasSplitFare) ...[
             const SizedBox(height: 10),
@@ -164,21 +162,24 @@ class RiderActiveRideBottomSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: Colors.purple.shade50,
+                  color: Colors.grey.shade100,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   ride.splitFareFriendPaid
                       ? t.splitFarePaidStatus
                       : ride.splitFareDeclined
-                          ? t.splitFareDeclinedStatus
-                          : ride.splitFareAccepted
-                              ? '${t.splitFarePrimaryShare}: ${CurrencyUtils.formatSyp((ride.splitFare!['primaryShare'] as num?)?.toDouble() ?? ride.estimatedFare)}'
-                              : t.splitFarePending,
+                      ? t.splitFareDeclinedStatus
+                      : ride.splitFareAccepted
+                      ? '${t.splitFarePrimaryShare}: ${CurrencyUtils.formatSyp((ride.splitFare!['primaryShare'] as num?)?.toDouble() ?? ride.estimatedFare)}'
+                      : t.splitFarePending,
                   style: TextStyle(
-                    color: Colors.purple.shade800,
+                    color: Colors.black87,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -207,7 +208,7 @@ class RiderActiveRideBottomSheet extends StatelessWidget {
                   RiderActiveRideUi.chip(
                     Icons.schedule_rounded,
                     '${ride.etaMinutes} ${t.minutesShort}',
-                    Colors.blue,
+                    Colors.black87,
                   ),
                 ],
                 if (ride.estimatedDistanceKm != null) ...[
@@ -217,7 +218,7 @@ class RiderActiveRideBottomSheet extends StatelessWidget {
                     t.distanceKmUnit(
                       ride.estimatedDistanceKm!.toStringAsFixed(1),
                     ),
-                    Colors.orange,
+                    Colors.black87,
                   ),
                 ],
               ],

@@ -109,7 +109,7 @@ class SafetyScreen extends StatelessWidget {
             icon: const Icon(Icons.report_problem),
             label: Text(local.reportIssue),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green.shade700,
+              backgroundColor: const Color(0xFF111111),
               minimumSize: const Size.fromHeight(54),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

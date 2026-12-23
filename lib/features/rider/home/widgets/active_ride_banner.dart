@@ -129,7 +129,7 @@ class ActiveRideBannerState extends State<ActiveRideBanner>
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.purple.shade50,
+                        color: Colors.grey.shade100,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -141,7 +141,7 @@ class ActiveRideBannerState extends State<ActiveRideBanner>
                             ? '${local.splitFarePrimaryShare}: ${CurrencyUtils.formatSyp((ride.splitFare!['primaryShare'] as num?)?.toDouble() ?? ride.estimatedFare)}'
                             : local.splitFarePending,
                         style: TextStyle(
-                          color: Colors.purple.shade800,
+                          color: Colors.black87,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -364,7 +364,7 @@ class ActiveRideBannerState extends State<ActiveRideBanner>
     switch (s) {
       case RideStatus.scheduled:
         return {
-          'color': Colors.indigo.shade600,
+          'color': Colors.blueGrey.shade600,
           'icon': Icons.schedule_rounded,
           'text': local.scheduledRidesTitle,
         };
@@ -394,7 +394,7 @@ class ActiveRideBannerState extends State<ActiveRideBanner>
         };
       case RideStatus.trip_started:
         return {
-          'color': const Color(0xFF1a1a2e),
+          'color': const Color(0xFF111111),
           'icon': Icons.navigation_rounded,
           'text': local.headingToDestination,
         };

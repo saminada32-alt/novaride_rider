@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/a11y.dart';
 import '../../../l10n/app_localizations.dart';
@@ -44,7 +45,7 @@ class _FaqScreenState extends State<FaqScreen> {
           centerTitle: true,
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonList(rowHeight: 60, leading: false)
             : ListView(
                 padding: const EdgeInsets.all(24),
                 children: [

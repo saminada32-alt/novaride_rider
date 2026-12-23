@@ -11,6 +11,11 @@ class RiderCatalogService {
 
   List<VehicleOption> get vehicles => _vehicles;
 
+  /// Types to offer before a route exists. The airport car is only for trips
+  /// to or from the airport, so it appears only once the quote includes it.
+  List<VehicleOption> get vehiclesBeforeRoute =>
+      _vehicles.where((v) => v.id != 'airport').toList();
+
   Future<void> ensureLoaded() async {
     if (_loaded) return;
     try {
@@ -45,6 +50,14 @@ class RiderCatalogService {
         return Icons.airport_shuttle_rounded;
       case 'taxi':
         return Icons.local_taxi_rounded;
+      case 'vip':
+        return Icons.workspace_premium_rounded;
+      case 'airport':
+        return Icons.flight_rounded;
+      case 'women':
+        return Icons.female_rounded;
+      case 'microbus':
+        return Icons.directions_bus_rounded;
       case 'wheelchair_accessible':
         return Icons.accessible_rounded;
       default:

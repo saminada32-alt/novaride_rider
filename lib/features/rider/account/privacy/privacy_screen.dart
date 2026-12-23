@@ -1,3 +1,4 @@
+import '../../../../core/widgets/skeleton.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'dart:convert';
 
@@ -249,10 +250,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
               ),
               const SizedBox(height: 12),
               if (_loadingLegal)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(child: CircularProgressIndicator()),
-                )
+                const SkeletonStack(count: 3, rowHeight: 60, leading: false)
               else
                 ..._legalDocs.map(
                   (doc) => Padding(
@@ -279,7 +277,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                   child: ElevatedButton(
                     onPressed: _accepting ? null : _acceptPolicies,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xff16a34a),
+                      backgroundColor: const Color(0xFF111111),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     child: _accepting
@@ -337,10 +335,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                 color: Colors.orange,
               ),
               if (_loadingDsr)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(child: CircularProgressIndicator()),
-                )
+                const SkeletonStack(count: 2, rowHeight: 60, leading: false)
               else if (_dsrRequests.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 ..._dsrRequests.take(5).map((r) {

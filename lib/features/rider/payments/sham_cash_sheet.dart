@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/overlay_notice.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import '../../../core/widgets/sham_cash_qr.dart';
@@ -124,10 +125,7 @@ class _ShamCashSheetState extends State<_ShamCashSheet> {
         MediaQuery.of(context).padding.bottom + 24,
       ),
       child: _loading
-          ? const SizedBox(
-              height: 200,
-              child: Center(child: CircularProgressIndicator()),
-            )
+          ? const SkeletonStack(count: 2, rowHeight: 72)
           : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -251,7 +251,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   enabled: !prov.loading,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green.shade700,
+                      backgroundColor: const Color(0xFF111111),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),

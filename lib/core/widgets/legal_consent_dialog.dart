@@ -93,7 +93,7 @@ class _LegalConsentDialogState extends State<_LegalConsentDialog> {
           child: ElevatedButton(
             onPressed: _accepting ? null : _accept,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xff16a34a),
+              backgroundColor: const Color(0xFF111111),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: _accepting

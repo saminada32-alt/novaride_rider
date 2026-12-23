@@ -1,11 +1,98 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// أيقونة سيارة من الأعلى — نمط Bolt (صغيرة، داكنة، تدور مع الاتجاه).
 class MapIcons {
   MapIcons._();
+
+  static const vehicleTypes = [
+    'car',
+    'taxi',
+    'suv',
+    'vip',
+    'airport',
+    'women',
+    'van',
+    'microbus',
+    'motorcycle',
+  ];
+
+  /// Maps whatever the server calls a vehicle onto one of our pictures.
+  static String vehicleKey(String? type) {
+    final t = (type ?? '').trim().toLowerCase();
+    if (t == 'motor' || t == 'bike' || t == 'scooter') return 'motorcycle';
+    return vehicleTypes.contains(t) ? t : 'car';
+  }
+
+  static final Map<String, BitmapDescriptor> _vehicleCache = {};
+
+  /// Our own picture of the vehicle type, alone on the map with a soft shadow.
+  /// The pictures are side views facing left, so [faceRight] mirrors one for a
+  /// vehicle driving east.
+  static Future<BitmapDescriptor> vehicle(
+    String? type, {
+    bool faceRight = false,
+  }) async {
+    final key = vehicleKey(type);
+    final cacheKey = faceRight ? '${key}_r' : key;
+    final hit = _vehicleCache[cacheKey];
+    if (hit != null) return hit;
+
+    const px = 3.0; // render at 3x so it stays sharp
+    const w = 64.0, h = 48.0; // logical size of the icon
+    final data = await rootBundle.load('assets/images/vehicles/$key.png');
+    final codec = await ui.instantiateImageCodec(
+      data.buffer.asUint8List(),
+      targetWidth: 300,
+    );
+    final img = (await codec.getNextFrame()).image;
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.scale(px);
+
+    final isMoto = key == 'motorcycle';
+    final boxW = isMoto ? 36.0 : 58.0;
+    final boxH = isMoto ? 36.0 : 30.0;
+    final scale = math.min(boxW / img.width, boxH / img.height);
+    final iw = img.width * scale, ih = img.height * scale;
+    final center = Offset(w / 2, h / 2 - 3);
+
+    // Soft shadow on the road under the wheels.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(w / 2, center.dy + ih / 2 - 1),
+        width: iw * 0.85,
+        height: 7,
+      ),
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+
+    canvas.save();
+    if (faceRight) {
+      canvas.translate(w, 0);
+      canvas.scale(-1, 1);
+    }
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromCenter(center: center, width: iw, height: ih),
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    canvas.restore();
+
+    final image =
+        await recorder.endRecording().toImage((w * px).toInt(), (h * px).toInt());
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final icon = BitmapDescriptor.bytes(bytes!.buffer.asUint8List(), width: 58);
+    _vehicleCache[cacheKey] = icon;
+    return icon;
+  }
 
   static final Map<int, BitmapDescriptor> _cache = {};
 

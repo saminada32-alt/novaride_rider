@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 //import '../../../core/services/rider_socket_service.dart';
@@ -14,6 +15,7 @@ import '../../../core/widgets/legal_consent_dialog.dart';
 import '../../../core/widgets/a11y.dart';
 import '../../../core/utils/api_error_messages.dart';
 import '../../../core/utils/map_icons.dart';
+import '../../../core/utils/route_tracking.dart';
 import '../../../core/utils/phone_utils.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -34,7 +36,10 @@ import 'rider_catalog_service.dart';
 import 'widgets/active_ride_bottom_sheet.dart';
 import 'widgets/active_ride_ui.dart';
 import 'widgets/retry_ride_banner.dart';
+import 'widgets/quick_places_row.dart';
 import 'widgets/rider_bottom_panel.dart';
+import 'where_to_screen.dart';
+import '../account/my_account_all/service/account_service.dart';
 import 'widgets/rider_map_top_button.dart';
 import 'widgets/scheduled_ride_bar.dart';
 
@@ -53,7 +58,8 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
   LatLng? _driverPosition;
 
   String _selectedVehicle = 'car';
-  List<VehicleOption> _vehicles = riderHomeVehicleOptions;
+  List<VehicleOption> _vehicles =
+      riderHomeVehicleOptions.where((v) => v.id != 'airport').toList();
   RideModel? _activeRide;
   RideModel? _scheduledRide;
   RideModel? _retryableRide;
@@ -71,6 +77,9 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
   String? _localSurgeLabel;
   bool _fetchingDirections = false;
   BitmapDescriptor? _carIcon;
+  final Map<String, BitmapDescriptor> _vehicleIcons = {};
+  Timer? _driverAnimTimer;
+  DateTime? _lastDirectionsAt;
   double _driverBearing = 0;
   int? _liveEtaMinutes;
   List<Map<String, dynamic>> _nearbyDrivers = [];
@@ -79,7 +88,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
       DraggableScrollableController();
   final DraggableScrollableController _homeSheetController =
       DraggableScrollableController();
-  double _homeSheetSize = 0.22;
+  double _homeSheetSize = 0.44;
 
   // Poll active ride
   Timer? _pollTimer;
@@ -111,7 +120,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
       _refreshLocalSurge();
       RiderCatalogService.instance.ensureLoaded().then((_) {
         if (!mounted) return;
-        setState(() => _vehicles = RiderCatalogService.instance.vehicles);
+        setState(() => _vehicles = RiderCatalogService.instance.vehiclesBeforeRoute);
       });
       Future.delayed(const Duration(seconds: 2), () {
         if (!mounted) return;
@@ -201,13 +210,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     // تحديث موقع السائق — فقط أثناء رحلة نشطة
     RiderSocketService.instance.onDriverMoved = (lat, lng) {
       if (!mounted || _activeRide == null) return;
-      final next = LatLng(lat, lng);
-      if (_driverPosition != null) {
-        _driverBearing = MapIcons.bearing(_driverPosition!, next);
-      }
-      setState(() => _driverPosition = next);
-      _rebuildMapOverlays();
-      _scheduleDirectionsFetch();
+      _moveDriverTo(LatLng(lat, lng));
     };
 
     _bottomCtrl = AnimationController(
@@ -253,6 +256,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     RiderSocketService.instance.onTripEvent = null;
     RiderSocketService.instance.onDriverMoved = null;
 
+    _driverAnimTimer?.cancel();
     _bottomCtrl.dispose();
     _pulseCtrl.dispose();
     _pollTimer?.cancel();
@@ -328,6 +332,104 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
       setState(() => _carIcon = icon);
       if (_activeRide == null) _applyIdleMapMarkers();
     } catch (_) {}
+    // Our own pictures of each vehicle type, for the drivers on the map.
+    for (final type in MapIcons.vehicleTypes) {
+      try {
+        final left = await MapIcons.vehicle(type);
+        final right = await MapIcons.vehicle(type, faceRight: true);
+        if (!mounted) return;
+        _vehicleIcons[type] = left;
+        _vehicleIcons['${type}_r'] = right;
+      } catch (e) {
+        debugPrint('vehicle icon $type: $e');
+      }
+    }
+    if (!mounted) return;
+    if (_activeRide == null) {
+      _applyIdleMapMarkers();
+    } else {
+      _rebuildMapOverlaysWithoutFetch();
+    }
+  }
+
+  BitmapDescriptor _iconForType(String? type, {bool faceRight = false}) {
+    final key = MapIcons.vehicleKey(type);
+    return _vehicleIcons[faceRight ? '${key}_r' : key] ??
+        _vehicleIcons[key] ??
+        _carIcon ??
+        BitmapDescriptor.defaultMarker;
+  }
+
+  /// The driver of the current ride, drawn as the vehicle they are driving.
+  BitmapDescriptor _driverIcon() {
+    final ride = _activeRide;
+    return _iconForType(
+      ride?.vehicle?['type']?.toString() ?? ride?.vehicleType,
+      // The pictures face left; mirror them when the driver heads east.
+      faceRight: math.sin(_driverBearing * math.pi / 180) > 0,
+    );
+  }
+
+  Set<Marker> _nearbyMarkers(List<Map<String, dynamic>> drivers) => {
+        for (final d in drivers)
+          Marker(
+            markerId: MarkerId('nearby_${d['id']}'),
+            position: LatLng(
+              (d['lat'] as num).toDouble(),
+              (d['lng'] as num).toDouble(),
+            ),
+            icon: _iconForType(d['type']?.toString()),
+            anchor: const Offset(0.5, 0.5),
+            zIndex: 2,
+          ),
+      };
+
+  /// Moves the driver on the map smoothly to a new position, and keeps the
+  /// route in step: the part already driven disappears, and the route is
+  /// fetched again only if the driver left it (or it is getting old).
+  void _moveDriverTo(LatLng next) {
+    final from = _driverPosition;
+    _driverAnimTimer?.cancel();
+    if (from != null) _driverBearing = MapIcons.bearing(from, next);
+
+    if (from == null || RouteTracking.meters(from, next) < 3) {
+      _driverPosition = next;
+      _onDriverShown(next, fetchIfNeeded: true);
+      return;
+    }
+
+    const steps = 10;
+    var i = 0;
+    _driverAnimTimer = Timer.periodic(const Duration(milliseconds: 120), (t) {
+      if (!mounted || _activeRide == null) {
+        t.cancel();
+        return;
+      }
+      i++;
+      final f = Curves.easeOut.transform(i / steps);
+      _driverPosition = RouteTracking.lerp(from, next, f);
+      _onDriverShown(_driverPosition!, fetchIfNeeded: i == steps);
+      if (i >= steps) t.cancel();
+    });
+  }
+
+  void _onDriverShown(LatLng pos, {required bool fetchIfNeeded}) {
+    var needFetch = _routeCoords.length < 2;
+    if (_routeCoords.length >= 2) {
+      final trim = RouteTracking.trim(_routeCoords, pos);
+      if (trim.offRoute) {
+        needFetch = true;
+      } else {
+        _routeCoords = trim.remaining;
+      }
+    }
+    final stale = _lastDirectionsAt == null ||
+        DateTime.now().difference(_lastDirectionsAt!) >
+            const Duration(seconds: 25);
+    _rebuildMapOverlaysWithoutFetch();
+    if (fetchIfNeeded && (needFetch || stale)) {
+      _scheduleDirectionsFetch(immediate: true);
+    }
   }
 
   /// تنظيف كامل بعد انتهاء/إلغاء الرحلة — يمنع تعليق الخريطة
@@ -336,6 +438,8 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
 
     _pollTimer?.cancel();
     _directionsTimer?.cancel();
+    _driverAnimTimer?.cancel();
+    _lastDirectionsAt = null;
     _stopSafetyTracking();
     _fetchingDirections = false;
 
@@ -424,10 +528,18 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
   }
 
   Polyline _buildRoutePolyline(List<LatLng> points, {required bool toDropoff}) {
+    // The line always starts at the car, even in the moment between the car
+    // leaving the road and the new route arriving.
+    final car = _driverPosition;
+    if (car != null &&
+        points.isNotEmpty &&
+        RouteTracking.meters(car, points.first) > 5) {
+      points = [car, ...points];
+    }
     return Polyline(
       polylineId: PolylineId(toDropoff ? 'rider_route_drop' : 'rider_route_pickup'),
       points: points,
-      color: toDropoff ? const Color(0xFF1a1a2e) : const Color(0xFF2B2B2B),
+      color: toDropoff ? const Color(0xFF111111) : const Color(0xFF2B2B2B),
       width: toDropoff ? 5 : 4,
       geodesic: true,
       jointType: JointType.round,
@@ -445,24 +557,9 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         radiusKm: 8,
       );
       if (!mounted || _activeRide != null) return;
-      final icon = _carIcon ?? BitmapDescriptor.defaultMarker;
       setState(() {
         _nearbyDrivers = list;
-        _markers = {
-          for (final d in list)
-            Marker(
-              markerId: MarkerId('nearby_${d['id']}'),
-              position: LatLng(
-                (d['lat'] as num).toDouble(),
-                (d['lng'] as num).toDouble(),
-              ),
-              icon: icon,
-              anchor: const Offset(0.5, 0.5),
-              flat: true,
-              zIndex: 2,
-              rotation: ((d['id'] as num).toInt() * 47) % 360,
-            ),
-        };
+        _markers = _nearbyMarkers(list);
         _polylines = {};
         _routeCoords = [];
       });
@@ -473,22 +570,8 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
 
   void _applyIdleMapMarkers() {
     if (_activeRide != null || !mounted) return;
-    final icon = _carIcon ?? BitmapDescriptor.defaultMarker;
     setState(() {
-      _markers = {
-        for (final d in _nearbyDrivers)
-          Marker(
-            markerId: MarkerId('nearby_${d['id']}'),
-            position: LatLng(
-              (d['lat'] as num).toDouble(),
-              (d['lng'] as num).toDouble(),
-            ),
-            icon: icon,
-            anchor: const Offset(0.5, 0.5),
-            flat: true,
-            rotation: ((d['id'] as num).toInt() * 47) % 360,
-          ),
-      };
+      _markers = _nearbyMarkers(_nearbyDrivers);
       _polylines = {};
       _routeCoords = [];
     });
@@ -519,8 +602,6 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     final pickup = LatLng(ride.pickupLat, ride.pickupLng);
     final dropoff = LatLng(ride.dropoffLat, ride.dropoffLng);
     final toDropoff = ride.headingToDropoff;
-    final carIcon = _carIcon ?? BitmapDescriptor.defaultMarker;
-
     final markers = <Marker>{
       if (!toDropoff)
         Marker(
@@ -538,10 +619,8 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         Marker(
           markerId: const MarkerId('driver'),
           position: _driverPosition!,
-          icon: carIcon,
+          icon: _driverIcon(),
           anchor: const Offset(0.5, 0.5),
-          flat: true,
-          rotation: _driverBearing,
           zIndex: 3,
         ),
     };
@@ -591,7 +670,14 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         destination,
       );
       if (!mounted) return;
-      setState(() => _routeCoords = points);
+      _lastDirectionsAt = DateTime.now();
+      // The driver kept moving while this was loading: cut it at the car again.
+      final current = _driverPosition;
+      final trimmed = current == null || points.length < 2
+          ? null
+          : RouteTracking.trim(points, current);
+      setState(() => _routeCoords =
+          trimmed != null && !trimmed.offRoute ? trimmed.remaining : points);
       _rebuildMapOverlaysWithoutFetch();
     } finally {
       _fetchingDirections = false;
@@ -638,8 +724,6 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     final pickup = LatLng(ride.pickupLat, ride.pickupLng);
     final dropoff = LatLng(ride.dropoffLat, ride.dropoffLng);
     final toDropoff = ride.headingToDropoff;
-    final carIcon = _carIcon ?? BitmapDescriptor.defaultMarker;
-
     setState(() {
       _markers = {
         if (!toDropoff)
@@ -658,10 +742,8 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
           Marker(
             markerId: const MarkerId('driver'),
             position: _driverPosition!,
-            icon: carIcon,
+            icon: _driverIcon(),
             anchor: const Offset(0.5, 0.5),
-            flat: true,
-            rotation: _driverBearing,
             zIndex: 3,
           ),
       };
@@ -957,7 +1039,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     }
   }
 
-  Future<void> _openRideSheet() async {
+  Future<void> _openRideSheet({PresetDestination? preset}) async {
     HapticFeedback.mediumImpact();
 
     if (_currentPosition == null) {
@@ -965,17 +1047,21 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
     }
     if (!mounted || _currentPosition == null) return;
 
+    final sheetController = DraggableScrollableController();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => DraggableScrollableSheet(
+        controller: sheetController,
         initialChildSize: 0.34,
         minChildSize: 0.28,
         maxChildSize: 0.88,
         expand: false,
         builder: (_, scrollController) => RiderRequestSheet(
           scrollController: scrollController,
+          sheetController: sheetController,
+          presetDestination: preset,
           currentLocation: _currentPosition,
           selectedVehicle: _selectedVehicle,
           onVehicleChanged: (v) => setState(() => _selectedVehicle = v),
@@ -990,6 +1076,64 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
         ),
       ),
     );
+  }
+
+  /// Home / work shortcut: go there, or ask for the address first.
+  Future<void> _onQuickPlaceTap(QuickPlaceKind kind, String? address) async {
+    if (address == null) {
+      final saved = await _editQuickPlace(kind);
+      if (saved == null || !mounted) return;
+      address = saved.address;
+    }
+    final l = AppLocalizations.of(context)!;
+    final place = await QuickPlaceStore.resolve(kind, address);
+    if (!mounted) return;
+    await _openRideSheet(
+      preset: PresetDestination(
+        kind == QuickPlaceKind.home ? l.home : l.work,
+        place.address,
+        lat: place.lat,
+        lng: place.lng,
+      ),
+    );
+  }
+
+  /// Pick the home / work address and keep it on the rider's profile.
+  Future<QuickPlace?> _editQuickPlace(QuickPlaceKind kind) async {
+    final l = AppLocalizations.of(context)!;
+    final picked = await Navigator.of(context).push<PlaceResult>(
+      MaterialPageRoute(
+        builder: (_) => WhereToScreen(
+          pickupLocation: _currentPosition,
+          title: kind == QuickPlaceKind.home
+              ? l.quickSetHomeTitle
+              : l.quickSetWorkTitle,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return null;
+
+    final field = kind == QuickPlaceKind.home ? 'homeAddress' : 'workAddress';
+    Map<String, dynamic>? data;
+    try {
+      data = await AccountService.instance.updateProfile({field: picked.address});
+    } catch (_) {
+      data = null;
+    }
+    if (!mounted) return null;
+    if (data == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.quickPlaceSaveFailed)));
+      return null;
+    }
+    final place = QuickPlace(picked.address, lat: picked.lat, lng: picked.lng);
+    await QuickPlaceStore.save(kind, place);
+    if (!mounted) return null;
+    await context.read<AuthProvider>().refreshProfile();
+    if (!mounted) return place;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.quickPlaceSaved)));
+    return place;
   }
 
   Future<void> _callDriver(Map<String, dynamic>? driver) async {
@@ -1243,11 +1387,11 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
               if (_activeRide == null)
                 DraggableScrollableSheet(
                   controller: _homeSheetController,
-                  initialChildSize: 0.22,
+                  initialChildSize: 0.44,
                   minChildSize: 0.15,
-                  maxChildSize: 0.58,
+                  maxChildSize: 0.6,
                   snap: true,
-                  snapSizes: const [0.15, 0.22, 0.58],
+                  snapSizes: const [0.15, 0.44, 0.6],
                   builder: (context, scrollController) => RiderBottomPanel(
                     scrollController: scrollController,
                     sheetSize: _homeSheetSize,
@@ -1260,6 +1404,8 @@ class _RiderHomeScreenState extends State<RiderHomeScreen>
                       setState(() => _selectedVehicle = v);
                     },
                     onWhereTap: _openRideSheet,
+                    onQuickPlaceTap: _onQuickPlaceTap,
+                    onQuickPlaceEdit: _editQuickPlace,
                     onLaterTap: () async {
                       await Navigator.push(
                         context,

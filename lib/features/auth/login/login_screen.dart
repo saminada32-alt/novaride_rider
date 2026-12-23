@@ -259,9 +259,8 @@ class _LoginScreenState extends State<LoginScreen>
                                   enabled: _valid && !_sending,
                                   child: ElevatedButton(
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.green,
-                                      disabledBackgroundColor:
-                                          Colors.green.shade200,
+                                      backgroundColor: const Color(0xFF111111),
+                                      disabledBackgroundColor: Colors.grey.shade300,
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(16),
                                       ),

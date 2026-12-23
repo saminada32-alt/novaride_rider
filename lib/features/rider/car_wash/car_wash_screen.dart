@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/services/current_location_service.dart';
 import '../../../core/utils/currency_utils.dart';
 import '../../../core/widgets/a11y.dart';
+import '../home/widgets/vehicle_illustration.dart';
 import '../../../l10n/app_localizations.dart';
 import '../services/rider_service.dart';
 
@@ -21,9 +22,12 @@ class _CarWashOrderScreenState extends State<CarWashOrderScreen> {
   bool _pricingLoad = false;
   bool _locating = false;
   double? _total;
+  // Cheapest option, shown as "from X" until service and car type are both chosen.
+  double? _fromTotal;
   String? _zoneLabel;
 
-  String get eta => '${15 + cars * 5} - ${25 + cars * 7} min';
+  String etaText(AppLocalizations l) =>
+      l.etaMinutesRange(15 + cars * 5, 25 + cars * 7);
   bool get _valid =>
       service != null && carType != null && location.isNotEmpty && _total != null;
 
@@ -34,27 +38,31 @@ class _CarWashOrderScreenState extends State<CarWashOrderScreen> {
   }
 
   Future<void> _refreshPrice() async {
-    if (service == null || carType == null) {
-      setState(() => _total = null);
-      return;
-    }
+    final partial = service == null || carType == null;
     setState(() => _pricingLoad = true);
     try {
       final q = await RiderService.instance.estimateSpecialService(
         type: 'car_wash',
-        serviceType: service,
-        carType: carType,
+        serviceType: service ?? 'exterior',
+        carType: carType ?? 'small',
         cars: cars,
         lat: _lat,
         lng: _lng,
       );
       if (!mounted) return;
+      final value = (q['total'] as num?)?.toDouble();
       setState(() {
-        _total = (q['total'] as num?)?.toDouble();
+        _total = partial ? null : value;
+        _fromTotal = partial ? value : null;
         _zoneLabel = q['zone']?['labelAr']?.toString();
       });
     } catch (_) {
-      if (mounted) setState(() => _total = null);
+      if (mounted) {
+        setState(() {
+          _total = null;
+          _fromTotal = null;
+        });
+      }
     } finally {
       if (mounted) setState(() => _pricingLoad = false);
     }
@@ -89,7 +97,7 @@ class _CarWashOrderScreenState extends State<CarWashOrderScreen> {
           icon: const Icon(Icons.check_circle, color: Colors.green, size: 48),
           title: Text(l.orderPlacedTitle),
           content: Text(
-            '${l.orderPlacedBody(result!['id'].toString())}\n${l.orderEta(eta)}',
+            '${l.orderPlacedBody(result!['id'].toString())}\n${l.orderEta(etaText(l))}',
           ),
           actions: [
             TextButton(
@@ -153,6 +161,16 @@ class _CarWashOrderScreenState extends State<CarWashOrderScreen> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
+            // Picture of the vehicle that does this job.
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: const VehicleIllustration(
+                  vehicleId: 'car_wash',
+                  width: 270,
+                ),
+              ),
+            ),
             _card(
               DropdownButtonFormField<String>(
                 initialValue: service,
@@ -295,7 +313,13 @@ class _CarWashOrderScreenState extends State<CarWashOrderScreen> {
                     Text(_zoneLabel!, style: const TextStyle(color: Colors.white54, fontSize: 12)),
                   const SizedBox(height: 6),
                   Text(
-                    _pricingLoad ? '...' : CurrencyUtils.formatSyp(_total),
+                    _pricingLoad
+                        ? '...'
+                        : _total != null
+                            ? CurrencyUtils.formatSyp(_total)
+                            : _fromTotal != null
+                                ? l.priceFrom(CurrencyUtils.formatSyp(_fromTotal))
+                                : '--',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 28,
@@ -317,7 +341,7 @@ class _CarWashOrderScreenState extends State<CarWashOrderScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        eta,
+                        etaText(l),
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,

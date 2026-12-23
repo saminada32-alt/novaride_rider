@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +9,7 @@ import '../services/rider_service.dart';
 import 'promo_provider.dart';
 
 const _kBg = Color(0xFFF4F4F5);
-const _kDark = Color(0xFF0f0f1a);
+const _kDark = Color(0xFF111111);
 const _kGreen = Color(0xFF16a34a);
 const _kGreenLight = Color(0xFFdcfce7);
 
@@ -137,7 +138,7 @@ class _PromotionsScreenState extends State<PromotionsScreen> {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(0xFF0f0f1a), Color(0xFF1e1e3a)],
+                      colors: [Color(0xFF111111), Color(0xFF2B2B2B)],
                     ),
                   ),
                   child: SafeArea(
@@ -214,10 +215,11 @@ class _PromotionsScreenState extends State<PromotionsScreen> {
             ),
 
             if (_loading)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: CircularProgressIndicator(color: _kGreen),
+              const SliverToBoxAdapter(
+                child: SkeletonStack(
+                  count: 3,
+                  rowHeight: 120,
+                  padding: EdgeInsets.all(16),
                 ),
               )
             else if (_promos.isEmpty)

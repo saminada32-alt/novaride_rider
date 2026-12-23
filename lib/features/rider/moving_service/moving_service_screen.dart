@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/services/current_location_service.dart';
 import '../../../core/utils/currency_utils.dart';
 import '../../../core/widgets/a11y.dart';
+import '../home/widgets/vehicle_illustration.dart';
 import '../../../l10n/app_localizations.dart';
 import '../services/rider_service.dart';
 
@@ -21,9 +22,12 @@ class _MovingServiceScreenState extends State<MovingServiceScreen> {
   bool _pricingLoad = false;
   bool _locating = false;
   double? _total;
+  // Cheapest option, shown as "from X" until a truck size is chosen.
+  double? _fromTotal;
   String? _zoneLabel;
 
-  String get eta => '${30 + workers * 5} - ${50 + workers * 7} min';
+  String etaText(AppLocalizations l) =>
+      l.etaMinutesRange(30 + workers * 5, 50 + workers * 7);
   bool get _valid =>
       itemsType != null && vehicle != null && location.isNotEmpty && _total != null;
 
@@ -34,26 +38,30 @@ class _MovingServiceScreenState extends State<MovingServiceScreen> {
   }
 
   Future<void> _refreshPrice() async {
-    if (vehicle == null) {
-      setState(() => _total = null);
-      return;
-    }
+    final partial = vehicle == null;
     setState(() => _pricingLoad = true);
     try {
       final q = await RiderService.instance.estimateSpecialService(
         type: 'moving',
-        vehicleSize: vehicle,
+        vehicleSize: vehicle ?? 'small',
         workers: workers,
         lat: _lat,
         lng: _lng,
       );
       if (!mounted) return;
+      final value = (q['total'] as num?)?.toDouble();
       setState(() {
-        _total = (q['total'] as num?)?.toDouble();
+        _total = partial ? null : value;
+        _fromTotal = partial ? value : null;
         _zoneLabel = q['zone']?['labelAr']?.toString();
       });
     } catch (_) {
-      if (mounted) setState(() => _total = null);
+      if (mounted) {
+        setState(() {
+          _total = null;
+          _fromTotal = null;
+        });
+      }
     } finally {
       if (mounted) setState(() => _pricingLoad = false);
     }
@@ -92,7 +100,7 @@ class _MovingServiceScreenState extends State<MovingServiceScreen> {
           icon: const Icon(Icons.check_circle, color: Colors.green, size: 48),
           title: Text(l.orderPlacedTitle),
           content: Text(
-            '${l.orderPlacedBody(result!['id'].toString())}\n${l.orderEta(eta)}',
+            '${l.orderPlacedBody(result!['id'].toString())}\n${l.orderEta(etaText(l))}',
           ),
           actions: [
             TextButton(
@@ -155,6 +163,16 @@ class _MovingServiceScreenState extends State<MovingServiceScreen> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
+            // Picture of the vehicle that does this job.
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: const VehicleIllustration(
+                  vehicleId: 'moving_truck',
+                  width: 270,
+                ),
+              ),
+            ),
             _card(
               DropdownButtonFormField(
                 initialValue: itemsType,
@@ -297,7 +315,13 @@ class _MovingServiceScreenState extends State<MovingServiceScreen> {
                     Text(_zoneLabel!, style: const TextStyle(color: Colors.white54, fontSize: 12)),
                   const SizedBox(height: 6),
                   Text(
-                    _pricingLoad ? '...' : CurrencyUtils.formatSyp(_total),
+                    _pricingLoad
+                        ? '...'
+                        : _total != null
+                            ? CurrencyUtils.formatSyp(_total)
+                            : _fromTotal != null
+                                ? l.priceFrom(CurrencyUtils.formatSyp(_fromTotal))
+                                : '--',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 28,
@@ -319,7 +343,7 @@ class _MovingServiceScreenState extends State<MovingServiceScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        eta,
+                        etaText(l),
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,

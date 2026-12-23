@@ -1,3 +1,4 @@
+import '../../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -448,7 +449,7 @@ class _FamilyProfileScreenState extends State<FamilyProfileScreen>
             child: ElevatedButton(
               onPressed: _saving ? null : () => _sendInvite(l),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xff16a34a),
+                backgroundColor: const Color(0xFF111111),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -555,7 +556,7 @@ class _FamilyProfileScreenState extends State<FamilyProfileScreen>
         elevation: 0.5,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonPage()
           : _showHub
           ? _buildHub(l)
           : Center(child: Text(l.actionFailed)),
@@ -675,7 +676,7 @@ class _FamilyProfileScreenState extends State<FamilyProfileScreen>
                   child: ElevatedButton(
                     onPressed: _saving ? null : () => _acceptInvite(inv),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xff16a34a),
+                      backgroundColor: const Color(0xFF111111),
                     ),
                     child: Text(l.accept, style: const TextStyle(color: Colors.white)),
                   ),

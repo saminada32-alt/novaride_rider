@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/currency_utils.dart';
@@ -226,9 +227,7 @@ class _RideExpensesScreenState extends State<RideExpensesScreen> {
         elevation: 0,
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Colors.green),
-            )
+          ? const SkeletonList(rowHeight: 80)
           : _error != null
               ? _errorView(local)
               : RefreshIndicator(
@@ -307,7 +306,7 @@ class _RideExpensesScreenState extends State<RideExpensesScreen> {
                                 : local.exportReport,
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green.shade700,
+                            backgroundColor: const Color(0xFF111111),
                             foregroundColor: Colors.white,
                             disabledBackgroundColor: Colors.grey.shade300,
                             shape: RoundedRectangleBorder(

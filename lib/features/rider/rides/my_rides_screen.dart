@@ -1,3 +1,4 @@
+import '../../../core/widgets/skeleton.dart';
 import 'package:novaride_rider/core/utils/api_error_messages.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utils/currency_utils.dart';
@@ -192,7 +193,7 @@ class _MyRidesScreenState extends State<MyRidesScreen> {
       case RideStatus.no_driver_found:
         return Colors.red;
       case RideStatus.trip_started:
-        return Colors.purple;
+        return Colors.black87;
       case RideStatus.driver_assigned:
       case RideStatus.driver_arrived:
         return Colors.blue;
@@ -248,9 +249,7 @@ class _MyRidesScreenState extends State<MyRidesScreen> {
           ),
         ),
         body: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: Colors.green),
-              )
+            ? const SkeletonList(rowHeight: 110)
             : TabBarView(
                 children: [
                   _ridesList(past, local, empty: local.noPastRides),
@@ -298,7 +297,7 @@ class _MyRidesScreenState extends State<MyRidesScreen> {
               ElevatedButton(
                 onPressed: _load,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green.shade600,
+                  backgroundColor: const Color(0xFF111111),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -353,7 +352,7 @@ class _MyRidesScreenState extends State<MyRidesScreen> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green.shade600,
+                    backgroundColor: const Color(0xFF111111),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
